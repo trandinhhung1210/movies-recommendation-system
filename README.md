@@ -1,2 +1,2 @@
-# game-recommendation-system
-Hệ thống gợi ý các game trên Steam
+# movies-recommendation-system
+Hệ thống gợi ý dựa trên dataset của MovieLens

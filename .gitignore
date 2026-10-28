@@ -1,0 +1,22 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest cache
+.pytest_cache/
+
+# Logs
+*.log
+CornacExp-*.log
+
+# Environments
+.venv/
+env/
+venv/
+ENV/
+
+# IDE / Editor configs
+.vscode/
+.idea/
+*.swp

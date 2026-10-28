@@ -1,0 +1,6 @@
+# userId,movieId,rating
+u1,i1,4.0
+u1,i2,3.0
+u2,i1,5.0
+u2,i2,2.0
+u3,i3,1.0

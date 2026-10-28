@@ -10,6 +10,9 @@ __pycache__/
 *.log
 CornacExp-*.log
 
+# Scratch demo files
+demo_cornac_movielens.py
+
 # Environments
 .venv/
 env/

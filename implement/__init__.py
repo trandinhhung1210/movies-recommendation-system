@@ -7,4 +7,4 @@ from . import (
     utils
 )
 
-from .experiments import Experiment
+from .experiment import Experiment

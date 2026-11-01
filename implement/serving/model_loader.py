@@ -3,10 +3,12 @@ from pathlib import Path
 from cornac.models import Recommender
 
 from .config import MODEL_SAVE_DIR
-from .train_model import TrainModel, get_available_model_names
+from .train_model import TrainExampleModel, get_available_model_names
 
 
 class ModelLoader:
+    """Load pre-trained recommendation models."""
+
     def __init__(self, save_dir: str | Path = MODEL_SAVE_DIR):
         self._save_dir = Path(save_dir)
 
@@ -25,9 +27,9 @@ class ModelLoader:
         if not model_files:
             print(
                 f"\nKhông tìm thấy model đã được huấn luyện cho {model_name}. "
-                "Đang huấn luyện..."
+                "Đang huấn luyện một model mẫu..."
             )
-            TrainModel(model_name=model_name, save_dir=str(self._save_dir)).run()
+            TrainExampleModel(model_name=model_name, save_dir=str(self._save_dir)).run()
             model_files = sorted(model_dir.glob("*.pkl"))
 
         if not model_files:

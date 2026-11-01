@@ -43,9 +43,14 @@ def _read_recommendation_request():
 def run_app():
     model_loader = ModelLoader()
     available_model_names = model_loader.available_model_names()
+
     print("Các model có thể sử dụng:")
-    for index, model_name in enumerate(available_model_names, start=1):
-        print(f"{index}. {model_name}")
+    model_options = [f"{index}. {model_name}" for index, model_name in enumerate(available_model_names, start=1)]
+    column_count = 5
+    column_width = max(map(len, model_options)) + 4
+    for row_start in range(0, len(model_options), column_count):
+        row_options = model_options[row_start : row_start + column_count]
+        print("".join(f"{option:<{column_width}}" for option in row_options).rstrip())
 
     while True:
         model_name = _choose_model(available_model_names)

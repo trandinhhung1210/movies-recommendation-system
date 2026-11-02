@@ -84,3 +84,222 @@ class MF(Recommender, ANNMixin):
           Vector bias của items (b_i).
 
      """
+
+     def __init__(
+          self,
+          name = "MF",
+          k = 10,
+          max_iter = 20, 
+          learning_rate = 0.01,
+          lambda_reg = 0.02,
+          use_bias = True,
+          early_stop = False,
+          trainable = True,
+          verbose = False,
+          init_params = None,
+          seed = None,
+     ):
+          super().__init__(name=name, trainable=trainable, verbose=verbose)
+
+          #Hyperparameters
+          self.k = k               
+          self.max_iter = max_iter
+          self.learning_rate = learning_rate
+          self.lambda_reg = lambda_reg
+          self.use_bias = use_bias
+          self.early_stop = early_stop
+          self.seed = seed
+
+          #Model parameters - khởi tạo sau khi fit
+          # Cho phép tuyền vào tham số có sẵn qua init_params
+          # Nếu không truyền, các ma trận sẽ khởi tạo ngẫu nhiên trong _init() sau khi biết num_users và num_items
+          self.init_params = {} if init_params is None else init_params
+          self.u_factors = self.init_params.get("U", None)
+          self.i_factors = self.init_params.get("V", None)
+          self.u_biases = self.init_params.get("Bu", None)
+          self.i_biases = self.init_params.get("Bi", None)
+
+     #==============================================
+     # Khởi tạo tham số model
+     #==============================================
+
+     def _init(self):
+          """Khởi tạo ngẫu nhiên các ma trận latent factor và bias.
+               - u_factors, i_factors: phân phối chuẩn N(0, 0.01²) (giá trị nhỏ giúp mô hình hội tụ nhanh hơn khi bắt đầu)
+               - u_biases, i_biases: khởi tạo bằng 0 (để ban đầu dự đoán = global_mean)
+          """
+          # Tạo bộ sinh số ngẫu nhiên với seed xác định
+          rng = np.random.default_rng(self.seed)
+
+          # Chỉ khởi tạo nếu chưa có (tránh ghi đè pre-trained weights)
+          if self.u_factors is None:
+               self.u_factors = rng.normal(
+                    loc = 0.0, 
+                    scale = 0.01, 
+                    size = (self.num_users, self.k)
+               ).astype(DTYPE)
+
+          if self.i_factors is None:
+               self.i_factors = rng.normal(
+                    loc = 0.0, 
+                    scale = 0.01, 
+                    size = (self.num_items, self.k)
+               ).astype(DTYPE)
+
+          if self.u_biases is None:
+               self.u_biases = np.zeros(self.num_users, dtype = DTYPE)
+
+          if self.i_biases is None:
+               self.i_biases = np.zeros(self.num_items, dtype = DTYPE)
+
+          if not self.use_bias:
+               self.global_mean = DTYPE(0.0)
+          else:
+               self.global_mean = DTYPE(self.global_mean)
+     #==============================================
+     # Phương thức học: fit() và _fit_sgd()
+     #==============================================
+
+     def fit(self, train_set, val_set = None):
+          """Huấn luyện MF trên tập dữ liệu train
+          
+          Luồng thực thi:
+               fit()
+               |-   Recommender.fit() -> gán num_users, num_items, uid_map,...
+               |-   _init() -> khởi tạo u_factors, i_factors, biases
+               └─   _fit_sgd() -> vòng lặp SGD cập nhật trọng số
+               
+          Parameters
+          ----------
+          train_set: Dataset
+               Tập dữ liệu train
+          val_set: Dataset, Optional
+               Tập kiểm định cho early stopping
+               
+          Returns
+          -------
+          self: MF
+               Trả về self để hỗ trợ method chaining
+          """
+
+          # Gọi lớp cha thiết lập metadata chung
+          super().fit(train_set, val_set)
+
+          # Khởi tạo ma trận trọng số 
+          self._init()
+
+          # Chạy thuật toán nếu model được phép train
+          if self.trainable:
+               self._fit_sgd(train_set, val_set)
+
+          return self
+
+     def _fit_sgd(self, train_set, val_set = None):
+          """Vòng lặp Stochastic Gradient Descent để update tham số MF
+          
+          Algorithm
+          ----------
+          Với mỗi epoch
+               Với mỗi rating (u, i, r_ui) trong tập train:
+                    1. Tính điểm dự đoán: r̂_ui = μ + b_u + b_i + p_u · q_i
+                    2. Tính sai số: e_ui  = r_ui - r̂_ui
+                    3. Cập nhật bias:
+                         b_u ← b_u + γ(e_ui - λ·b_u)b_i ← b_i + γ(e_ui - λ·b_i) 
+                    4. Cập nhật latent factors
+                         p_u ← p_u + γ(e_ui·q_i - λ·p_u)  [Lưu q_i cũ]
+                         q_i ← q_i + γ(e_ui·p_u - λ·q_i)  [Lưu p_u cũ]
+          
+          Parameters
+          ----------
+          train_set: Dataset
+               Tập train. Phải có thuộc tính uir_tuple (u_indices, i_indices, ratings)
+          val_set: Dataset, Optional
+               Tập kiểm định để tính RMSE nếu early_stop = True
+          """
+
+          #Lấy tham số cục bộ
+          lr = self.learning_rate # γ
+          reg = self.lambda_reg # λ
+          mu = self.global_mean # μ
+
+          #Aliases for matrix
+          P = self.u_factors # Ma trận latent factor của users (num_users * k)
+          Q = self.i_factors # Ma trận latent factor của items (num_items * k)
+          bu = self.u_biases # Vector bias của users (num_users, )
+          bi = self.i_biases # Vector bias của items (num_items, )
+
+          #Lấy list các rating
+          u_indices, i_indices, ratings = train_set.uir_tuple
+
+          # Follow best RMSE for early stopping
+          best_val_rmse = float("inf")
+          no_improve = 0 # Số epoch liên tiếp không cải thiện
+
+          for epoch in range(1, self.max_iter + 1):
+               # Xáo trộn thứ tự xem rating trong mỗi epoch (SGD cần ngẫu nhiên)
+               rng = np.random.default_rng(self.seed + epoch if self.seed else None)
+               perm = rng.permutation(len(ratings))
+
+               #====================================
+               # Lặp SGD qua từng rating
+               # Cập nhật trọng số cho 1 mẫu (user, item, rating) mỗi lần
+               #====================================
+               for idx in perm:
+                    u = int(u_indices[idx]) # user idx
+                    i = int(i_indices[idx]) # item idx
+                    r = float(ratings[idx]) # rating thực tế r_ui
+
+                    # Tính điểm dự đoán 
+                    # r̂_ui = μ + b_u + b_i + p_u^T · q_i
+                    r_hat = mu
+                    if self.use_bias:
+                         r_hat += bu[u] + bi[i]
+                    r_hat += np.dot(P[u], Q[i]) #tích vô hướng p_u . q_i
+
+                    # Tính sai số e_ui
+                    e = e - r_hat
+
+                    # Cập nhật bias 
+                    if self.use_bias:
+                         # b_u ← b_u + γ · (e_ui - λ · b_u)
+                         bu[u] += lr * (e - reg * bu[u])
+                         # b_i ← b_i + γ · (e_ui - λ · b_i)
+                         bi[i] += lr * (e - reg * bi[i])
+
+                    # Cập nhật latent factors
+                    # Phải lưu p_u cũ trước khi update để tính q_i mới
+                    pu_old = P[u].copy()
+
+                    # p_u ← p_u + γ · (e_ui · q_i - λ · p_u)
+                    P[u] += lr * (e * Q[i] - reg * P[u])
+                    # q_i ← q_i + γ · (e_ui · p_u_cũ - λ · q_i)
+                    Q[i] += lr * (e * pu_old - reg * Q[i])
+
+               #====================================
+               # Log tiến độ sau mỗi epoch
+               #====================================
+               if self.verbose or self.early_stop:
+                    train_rmse = self._compute_rmse(train_set)
+                    log_msg = f"Epoch {epoch:3d}/{self.max_iter} | Train RMSE: {train_rmse:.4f}"
+
+                    if val_set is not None:
+                         val_rmse = self._compute_rmse(val_set)
+                         log_msg += f" | Val RMSE: {val_rmse:.4f}"
+                    else:
+                         val_rmse = train_rmse
+
+                    if self.verbose:
+                         print(log_msg)
+
+                    # Early stopping
+                    if self.early_stop:
+                         if val_rmse < best_val_rmse - 1e-4:
+                              best_val_rmse = val_rmse
+                              no_improve = 0
+                         else:
+                              no_improve += 1
+                              if no_improve >= 5:
+                                   if self.verbose:
+                                        print(f"Early stopping tại epoch {epoch}."
+                                             f"Val RMSE tốt nhất: {best_val_rmse:.4f}")
+                                   break

@@ -7,10 +7,7 @@ from ..experiment import Experiment
 
 class App:
     def __init__(
-        self,
-        data,
-        model,
-        eval_method,
+        self, data, model, eval_method,
         metrics=[],
         *,
         user_based=True,
@@ -77,7 +74,6 @@ class App:
             self._output(f"{index}. {item_id}")
 
     def run(self):
-        """Train once, serve requests, and remove the training cache on exit."""
         with TemporaryDirectory(prefix="recsys-serving-") as cache_dir:
             self._served_model = self._train_and_load(cache_dir)
             while True:

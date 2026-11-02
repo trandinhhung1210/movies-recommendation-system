@@ -1,45 +1,32 @@
-from collections import OrderedDict
-
-
 NUM_FMT = "{:.4f}"
 
 
-def _table_format(data, headers=None, index=None, extra_spaces=0, h_bars=None):
+def _table_format(data, headers=None, index=None, extra_spaces=0):
+    rows = [list(row) for row in data]
     if headers is not None:
-        data.insert(0, headers)
+        rows = [list(headers), *rows]
     if index is not None:
-        index.insert(0, "")
-        for idx, row in zip(index, data):
-            row.insert(0, idx)
+        labels = ["", *index] if headers is not None else index
+        rows = [[label, *row] for label, row in zip(labels, rows)]
 
     column_widths = [
-        max(len(str(row[column])) for row in data)
-        for column in range(len(data[0]))
+        max(map(len, (str(row[column]) for row in rows)))
+        for column in range(len(rows[0]))
     ]
+    separator = " " * (extra_spaces + 5)
 
-    row_fmt = (
-        " | ".join(["{:>%d}" % (w + extra_spaces) for w in column_widths][1:]) + "\n"
-    )
-    if index is not None:
-        row_fmt = "{:<%d} | " % (column_widths[0] + extra_spaces) + row_fmt
+    def format_row(row):
+        cells = (
+            str(value).ljust(width) if column == 0 else str(value).rjust(width)
+            for column, (value, width) in enumerate(zip(row, column_widths))
+        )
+        return separator.join(cells)
 
-    output = ""
-    for i, row in enumerate(data):
-        if h_bars is not None and i in h_bars:
-            output += row_fmt.format(
-                *["-" * (w + extra_spaces) for w in column_widths]
-            ).replace("|", "+")
-        output += row_fmt.format(*row)
-    return output
+    return "\n".join(map(format_row, rows)) + "\n"
 
 
 class Result:
-    def __init__(
-        self,
-        model_name,
-        metric_avg_results,
-        metric_user_results
-    ):
+    def __init__(self, model_name, metric_avg_results, metric_user_results):
         self.model_name = model_name
         self.metric_avg_results = metric_avg_results
         self.metric_user_results = metric_user_results
@@ -47,15 +34,15 @@ class Result:
     def __str__(self):
         headers = list(self.metric_avg_results.keys())
         data = [[NUM_FMT.format(v) for v in self.metric_avg_results.values()]]
-        return _table_format(data, headers, index=[self.model_name], h_bars=[1])
+        return _table_format(data, headers, index=[self.model_name])
 
 
 class ExperimentResult(list):
-    
     def __str__(self):
         headers = list(self[0].metric_avg_results.keys())
-        data, index = [], []
-        for r in self:
-            data.append([NUM_FMT.format(r.metric_avg_results[m]) for m in headers])
-            index.append(r.model_name)
-        return _table_format(data, headers, index, h_bars=[1])
+        data = [
+            [NUM_FMT.format(result.metric_avg_results[metric]) for metric in headers]
+            for result in self
+        ]
+        index = [result.model_name for result in self]
+        return _table_format(data, headers, index)

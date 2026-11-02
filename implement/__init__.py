@@ -4,7 +4,10 @@ from . import (
     eval_methods,
     models,
     metrics,
-    utils
+    utils,
 )
 
-from .experiment import Experiment
+try:
+    from .experiment import Experiment
+except (ImportError, AttributeError):
+    pass

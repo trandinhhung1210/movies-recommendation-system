@@ -303,3 +303,18 @@ class MF(Recommender, ANNMixin):
                                         print(f"Early stopping tại epoch {epoch}."
                                              f"Val RMSE tốt nhất: {best_val_rmse:.4f}")
                                    break
+
+     def _compute_rmse(self, dataset):
+          pass
+
+     def score(self, user_idx, item_idx = None):
+          pass
+
+     def get_vector_measure(self):
+          pass
+
+     def get_user_vectors(self):
+          pass
+
+     def get_item_vectors(self):
+          pass

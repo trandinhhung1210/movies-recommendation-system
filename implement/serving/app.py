@@ -10,6 +10,7 @@ class App:
         self, data, model, eval_method,
         metrics=[],
         *,
+        item_metadata=None,
         user_based=True,
         show_validation=False,
         verbose=False,
@@ -20,6 +21,7 @@ class App:
         self._model = model
         self._eval_method = eval_method
         self._metrics = metrics
+        self._item_metadata = item_metadata
         self._user_based = user_based
         self._show_validation = show_validation
         self._verbose = verbose
@@ -71,7 +73,16 @@ class App:
 
         self._output(f"\nGợi ý từ {self._served_model.name} cho user {user_id}:")
         for index, item_id in enumerate(recommendations, start=1):
-            self._output(f"{index}. {item_id}")
+            if self._item_metadata is None:
+                item_name = item_id
+            else:
+                try:
+                    item_name = self._item_metadata[item_id]["title"]
+                except KeyError as error:
+                    raise KeyError(
+                        f"Không tìm thấy tên item cho item_id '{item_id}'."
+                    ) from error
+            self._output(f"{index}. {item_name}")
 
     def run(self):
         with TemporaryDirectory(prefix="recsys-serving-") as cache_dir:

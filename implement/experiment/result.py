@@ -34,22 +34,12 @@ def _table_format(data, headers=None, index=None, extra_spaces=0, h_bars=None):
 
 
 class Result:
-    """
-    Result Class for a single model
-
-    Parameters
-    ----------
-    model_name: string, required
-        The name of the recommender model.
-
-    metric_avg_results: :obj:`OrderedDict`, required
-        A dictionary containing the average result per-metric.
-
-    metric_user_results: :obj:`OrderedDict`, required
-        A dictionary containing the average result per-user across different metrics.
-    """
-
-    def __init__(self, model_name, metric_avg_results, metric_user_results):
+    def __init__(
+        self,
+        model_name,
+        metric_avg_results,
+        metric_user_results
+    ):
         self.model_name = model_name
         self.metric_avg_results = metric_avg_results
         self.metric_user_results = metric_user_results
@@ -61,10 +51,7 @@ class Result:
 
 
 class ExperimentResult(list):
-    """
-    Result Class for an Experiment. A list of :obj:`cornac.experiment.Result`. 
-    """
-
+    
     def __str__(self):
         headers = list(self[0].metric_avg_results.keys())
         data, index = [], []

@@ -1,80 +1,88 @@
-from .model_loader import ModelLoader
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from cornac.models import Recommender
+from ..experiment import Experiment
 
 
-def _choose_model(model_names):
-    while True:
-        model_input = input(
-            "\nChọn model bằng tên hoặc số thứ tự (q để thoát): "
-        ).strip()
-        if model_input.lower() == "q":
-            return None
+class App:
+    def __init__(
+        self,
+        data,
+        model,
+        eval_method,
+        metrics=[],
+        *,
+        user_based=True,
+        show_validation=False,
+        verbose=False,
+        input_fn=input,
+        output_fn=print,
+    ):
+        self._data = data
+        self._model = model
+        self._eval_method = eval_method
+        self._metrics = metrics
+        self._user_based = user_based
+        self._show_validation = show_validation
+        self._verbose = verbose
+        self._input = input_fn
+        self._output = output_fn
+        self._served_model = None
 
-        if model_input.isdigit() and 1 <= int(model_input) <= len(model_names):
-            return model_names[int(model_input) - 1]
-        if model_input in model_names:
-            return model_input
-        print("Model không hợp lệ.")
+    def _train_and_load(self, cache_dir):
+        Experiment(
+            eval_method=self._eval_method,
+            models=[self._model],
+            metrics=self._metrics,
+            user_based=self._user_based,
+            show_validation=self._show_validation,
+            verbose=self._verbose,
+            save_dir=str(cache_dir),
+        ).run()
 
+        model_files = sorted((Path(cache_dir) / self._model.name).glob("*.pkl"))
+        return Recommender.load(str(model_files[-1]))
 
-def _read_recommendation_request():
-    user_id = input("\nNhập user_id, hoặc q để thoát: ").strip()
-    if user_id.lower() == "q":
-        return None
-    if not user_id:
-        print("user_id không được để trống.")
-        return _read_recommendation_request()
+    def _read_recommendation_request(self):
+        while True:
+            user_id = self._input("\nNhập user_id, hoặc q để thoát: ").strip()
+            if user_id.lower() == "q":
+                return None
+            if not user_id:
+                self._output("user_id không được để trống.")
+                continue
 
-    k_input = input("Nhập số lượng phim muốn gợi ý [10]: ").strip()
-    if k_input.lower() == "q":
-        return None
-    if not k_input:
-        return user_id, 10
+            k_input = self._input("Nhập số lượng phim muốn gợi ý: ").strip()
+            if k_input.lower() == "q":
+                return None
+            if not k_input:
+                self._output("Số lượng phim không được để trống.")
+                continue
 
-    try:
-        k = int(k_input)
-        if k <= 0:
-            raise ValueError
-    except ValueError:
-        print("Số lượng phim phải là số nguyên dương.")
-        return _read_recommendation_request()
-    return user_id, k
+            k = int(k_input)
+            if k > 0:
+                return user_id, k
+            self._output("Số lượng phim phải là số nguyên dương.")
 
-
-def run_app():
-    model_loader = ModelLoader()
-    available_model_names = model_loader.available_model_names()
-
-    print("Các model có thể sử dụng:")
-    model_options = [f"{index}. {model_name}" for index, model_name in enumerate(available_model_names, start=1)]
-    column_count = 5
-    column_width = max(map(len, model_options)) + 4
-    for row_start in range(0, len(model_options), column_count):
-        row_options = model_options[row_start : row_start + column_count]
-        print("".join(f"{option:<{column_width}}" for option in row_options).rstrip())
-
-    while True:
-        model_name = _choose_model(available_model_names)
-        if model_name is None:
-            print("Đã thoát ứng dụng.")
+    def _serve_request(self, user_id, k):
+        try:
+            recommendations = self._served_model.recommend(user_id=user_id, k=k)
+        except ValueError as error:
+            self._output(f"Không thể tạo gợi ý từ {self._served_model.name}: {error}")
             return
 
-        loaded_model, model_path = model_loader.load_model(model_name)
-        print(f"Đã nạp {model_name} từ {model_path}")
-
-        request = _read_recommendation_request()
-        if request is None:
-            print("Đã thoát ứng dụng.")
-            return loaded_model
-        user_id, k = request
-        try:
-            recommendations = loaded_model.recommend(
-                user_id=user_id,
-                k=k,
-            )
-        except ValueError as error:
-            print(f"Không thể tạo gợi ý: {error}")
-            continue
-
-        print(f"\nGợi ý từ {model_name} cho user {user_id}:")
+        self._output(f"\nGợi ý từ {self._served_model.name} cho user {user_id}:")
         for index, item_id in enumerate(recommendations, start=1):
-            print(f"{index}. {item_id}")
+            self._output(f"{index}. {item_id}")
+
+    def run(self):
+        """Train once, serve requests, and remove the training cache on exit."""
+        with TemporaryDirectory(prefix="recsys-serving-") as cache_dir:
+            self._served_model = self._train_and_load(cache_dir)
+            while True:
+                request = self._read_recommendation_request()
+                if request is None:
+                    break
+                self._serve_request(*request)
+        self._served_model = None

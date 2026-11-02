@@ -7,8 +7,6 @@ from cornac.models.recommender import Recommender
 
 
 class Experiment:
-    """Run a standard evaluation experiment for a collection of models."""
-
     def __init__(
         self,
         eval_method,
@@ -42,7 +40,6 @@ class Experiment:
         return [metric for metric in input_metrics if isinstance(metric, METRIC_TYPES)]
 
     def run(self):
-        """Run the standard Cornac experiment."""
         self.result = ExperimentResult()
         if self.show_validation and self.eval_method.val_set is not None:
             self.val_result = ExperimentResult()
@@ -75,6 +72,6 @@ class Experiment:
 
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
         save_dir = "." if self.save_dir is None else self.save_dir
-        output_file = os.path.join(save_dir, "CornacExp-{}.log".format(timestamp))
+        output_file = os.path.join(save_dir, "Experiment-{}.log".format(timestamp))
         with open(output_file, "w") as file:
             file.write(output)

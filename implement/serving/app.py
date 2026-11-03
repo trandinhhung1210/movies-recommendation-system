@@ -1,7 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from cornac.models import Recommender
+from ..models import Recommender
 from ..experiment import Experiment
 
 

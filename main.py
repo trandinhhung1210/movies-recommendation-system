@@ -1,6 +1,6 @@
 """Hệ thống gợi ý items theo user."""
 
-from cornac.models import MF
+from implement.models import MF
 from cornac.eval_methods import StratifiedSplit
 from implement.datasets import movielens
 from implement.serving.app import App

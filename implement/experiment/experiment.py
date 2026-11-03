@@ -1,6 +1,6 @@
 from .result import ExperimentResult
 from cornac.metrics import METRIC_TYPES
-from cornac.models.recommender import Recommender
+from ..models import Recommender
 
 
 class Experiment:

@@ -257,7 +257,7 @@ class MF(Recommender, ANNMixin):
                     r_hat += np.dot(P[u], Q[i]) #tích vô hướng p_u . q_i
 
                     # Tính sai số e_ui
-                    e = e - r_hat
+                    e = r - r_hat
 
                     # Cập nhật bias 
                     if self.use_bias:
@@ -300,21 +300,149 @@ class MF(Recommender, ANNMixin):
                               no_improve += 1
                               if no_improve >= 5:
                                    if self.verbose:
-                                        print(f"Early stopping tại epoch {epoch}."
-                                             f"Val RMSE tốt nhất: {best_val_rmse:.4f}")
+                                        print(f"Early stopping tại epoch {epoch}. "
+                                              f"Val RMSE tốt nhất: {best_val_rmse:.4f}")
                                    break
 
      def _compute_rmse(self, dataset):
-          pass
+          """Tính Root Mean Squared Error trên 1 tập data
+          
+          Parameters
+          ----------
+          dataset: Dataset
+               Tập dữ liệu cần tính RMSE
+          
+          Returns
+          -------
+          float
+               Giá trị RMSE
+          """
+          u_indices, i_indices, ratings = dataset.uir_tuple
+          squared_errors = []
+
+          for u, i, r in zip(u_indices, i_indices, ratings):
+               u, i = int(u), int(i)
+               r_hat = self.global_mean
+               
+               if self.use_bias:
+                    r_hat += self.u_biases[u] + self.i_biases[i]
+
+               r_hat += np.dot(self.u_factors[u], self.i_factors[i])
+               squared_errors.append((float(r) - r_hat) ** 2)
+
+          return float(np.sqrt(np.mean(squared_errors)))
+
+     #==============================================
+     # Phương thức dự đoán: score()
+     #==============================================
 
      def score(self, user_idx, item_idx = None):
-          pass
+          """Dự đoán điểm số cho cặp (user, item) theo MF
+          
+          Công thức: r̂_ui = μ + b_u + b_i + p_u^T · q_i
+          
+          Parameters
+          ----------
+          user_idx: int
+               Chỉ số của user (sau khi ánh xạ từ raw ID)
+          item_idx: int, optional, default: None
+               Chỉ số của item
+               - Nếu None: return np.ndarray điểm của tất cả items
+               - Nếu có: return 1 scalar điểm cho cặp (user, item) cụ thể
+               
+          Returns
+          -------
+          float hoặc np.ndarray
+               - Scalar nếu item_idx được truyền vào
+               - np.ndarray shape (num_items, ) nếu item_idx = None
+          
+          Raises
+          ------
+          ScoreException
+               Khi item_idx được chỉ định nhưng không có trong tập train
+          """
+
+          # Nếu item_idx xác định: tính điểm 1 cặp cụ thể
+          if item_idx is not None:
+               if not self.knows_item(item_idx):
+                    raise ScoreException(
+                         f"Không thể dự đoán cho item {item_idx} vì không có trong tập train."
+                    )
+
+               # r̂_ui = μ + b_u + b_i + p_u · q_i
+               item_score = float(self.global_mean)
+               if self.use_bias:
+                    item_score += float(self.i_biases[item_idx])
+                    if self.knows_user(user_idx):
+                         item_score += float(self.u_biases[user_idx])
+
+               if self.knows_user(user_idx):
+                    item_score += float(
+                         np.dot(self.u_factors[user_idx], self.i_factors[item_idx])
+                    )
+
+               return item_score
+
+          # Trường hợp item_idx = None: tính điểm cho tất cả items
+
+          # Công thức vector: scores = μ · 1 + b_i + b_u + Q · p_u
+          # Trong đó
+          #    μ · 1: scalar cộng vào toàn bộ vector
+          #    b_i: vector bias của tất cả items, shape (num_items, )
+          #    b_u: scalar bias của user này, cộng toàn bộ
+          #    Q · p_u: tích ma trận-vector, shape (num_items, )
+          #             Q shape (num_items, k) * p_u shape (k, )
+          known_item_scores = self.global_mean + self.i_biases.copy()
+
+          if self.knows_user(user_idx):
+               if self.use_bias:
+                    known_item_scores += self.u_biases[user_idx]
+               # np.dot(Q, p_u): tính điểm tương đồng user với toàn bộ items
+               known_item_scores += self.i_factors.dot(self.u_factors[user_idx])
+
+          return known_item_scores.astype(np.float64)
+
+     #=============================================
+     # ANNMixin
+     #=============================================
 
      def get_vector_measure(self):
-          pass
+          """Phép đo khoảng cách khi so sánh vector MF
+           
+          Returns
+          --------
+          str
+               Hằng số MEASURE_DOT = "dot product aka. inner product"
+          """
+          return MEASURE_DOT
 
      def get_user_vectors(self):
-          pass
+          """Return ma trận vector đặc trưng của tất cả users
+          
+          Returns
+          -------
+          np.ndarray, shape (num_users, k) hoặc (num_users, k + 1)
+               Ma trận latent factor của users
+          """
+          user_vectors = self.u_factors
+          if self.use_bias:
+               # Ghép thêm cột 1 để encode bias: p_u_extended = [p_u | 1]
+               # Khi dot với q_i_extend = [q_i | b_i], tích = p_u . q_i + b_i
+               ones = np.ones((user_vectors.shape[0], 1), dtype=user_vectors.dtype)
+               user_vectors = np.concatenate([user_vectors, ones], axis = 1)
+          return user_vectors
 
      def get_item_vectors(self):
-          pass
+          """Trả về ma trận vector đặc trưng tất cả items
+          
+          Returns
+          -------
+          np.ndarray, shape (num_items, k) hoặc (num_items, k + 1)
+               Ma trận latent factor của items.
+          """
+          item_vectors = self.i_factors
+          if self.use_bias:
+               #Ghép thêm cột i_biases để encdoe bias: q_i_extend = [q_i | b_i]
+               biases = self.i_biases.reshape(-1, 1)
+               item_vectors = np.concatenate([item_vectors, biases], axis = 1)
+          return item_vectors

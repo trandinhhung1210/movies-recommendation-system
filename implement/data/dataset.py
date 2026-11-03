@@ -23,6 +23,7 @@ class Dataset:
         self.seed = seed
         self.rng = get_rng(seed)
         self.num_ratings = len(uir_tuple[0])
+
     
     @property
     def user_ids(self) -> list:

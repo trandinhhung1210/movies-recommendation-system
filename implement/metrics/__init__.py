@@ -1,3 +1,3 @@
 from .ranking import RankingMetric, Recall, NDCG
 
-__all__ = ["RankingMetric", "Recall", "NDCG"]
+METRIC_TYPES = (RankingMetric,)

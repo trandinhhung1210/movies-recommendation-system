@@ -297,6 +297,16 @@ class Recommender:
 
           return self
 
+     def transform(self, test_set):
+          """Tiền xử lí tập test trước khi đánh giá
+          
+          Parameters
+          ----------
+          test_set: Database
+               Tập data kiểm tra. Có thể chứa user/item chưa thấy trong train
+          """
+          pass
+
      def score(self, user_idx, item_idx=None):
           """Dự đoán điểm số giữa user và item/
           

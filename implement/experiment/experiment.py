@@ -1,5 +1,5 @@
 from .result import ExperimentResult
-from cornac.metrics import METRIC_TYPES
+from ..metrics import METRIC_TYPES
 from ..models import Recommender
 
 

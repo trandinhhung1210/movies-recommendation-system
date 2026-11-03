@@ -16,10 +16,15 @@ model = MF(seed=SEED)
 
 eval_method = StratifiedSplit(data=DATA, seed=SEED, fmt="UIR")
 
+metrics = [
+    Recall(10),
+    NDCG(10)
+]
+
 App(
     data=DATA,
     model=model,
+    metrics=metrics,
     eval_method=eval_method,
     item_metadata=ITEM_METADATA,
-    metrics=[Recall(10), NDCG(10)],
 ).run()

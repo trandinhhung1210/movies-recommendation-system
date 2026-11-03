@@ -6,10 +6,6 @@ __pycache__/
 # Pytest cache
 .pytest_cache/
 
-# Logs
-*.log
-CornacExp-*.log
-
 # Scratch demo files
 demo_cornac_movielens.py
 
@@ -23,6 +19,3 @@ ENV/
 .vscode/
 .idea/
 *.swp
-
-# My ignore
-cornac/

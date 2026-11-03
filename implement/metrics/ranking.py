@@ -19,20 +19,11 @@ class RankingMetric(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """A unique label, e.g. Recall@10."""
+        """Tên riêng của metric, ví dụ Recall@10."""
         return f"{self.__class__.__name__}@{self.k}"
 
     def _prepare(self, relevant: Iterable[ItemId], ranked_items: Sequence[ItemId]):
-        """Return (relevant_set, ranking_tuple).
-
-        Contract:
-        - Both use the same item ID space (raw IDs or shared internal IDs).
-        - Relevant IDs form a set; repeated relevant IDs count once.
-        - Ranking must contain unique IDs, best first. Reject duplicates.
-        - Reject empty relevant set; an empty ranking is allowed.
-        - A ranking may be a prefix and need not contain every relevant item.
-        - IDs must be hashable. Do not mutate the caller's containers.
-        """
+        """Chuẩn hóa dữ liệu; không chấp nhận relevant rỗng hoặc ranking trùng item."""
         relevant_set = set(relevant)
         if not relevant_set:
             raise ValueError('Relevant set must be non-empty')
@@ -43,8 +34,8 @@ class RankingMetric(ABC):
         return relevant_set, ranking_tuple
 
     @abstractmethod
-    def compute(self, relevant: Iterable[ItemId], ranked_items: Sequence[ItemId]) -> float:
-        """Compute this metric; concrete metrics provide their own formula."""
+    def compute(self, gt_pos: Iterable[ItemId], pd_rank: Sequence[ItemId], **kwargs) -> float:
+        """Tính điểm theo công thức của từng metric."""
         raise NotImplementedError
 
 
@@ -53,8 +44,8 @@ class Recall(RankingMetric):
     def name(self) -> str:
         return f"Recall@{self.k}"
 
-    def compute(self, relevant, ranked_items) -> float:
-        relevant_set, ranking_tuple = self._prepare(relevant, ranked_items)
+    def compute(self, gt_pos, pd_rank, **kwargs) -> float:
+        relevant_set, ranking_tuple = self._prepare(gt_pos, pd_rank)
         top_k = ranking_tuple[:self.k]
         hits = 0
         for item in top_k:
@@ -68,8 +59,8 @@ class NDCG(RankingMetric):
     def name(self) -> str:
         return f"NDCG@{self.k}"
 
-    def compute(self, relevant, ranked_items) -> float:
-        relevant_set, ranking_tuple = self._prepare(relevant, ranked_items)
+    def compute(self, gt_pos, pd_rank, **kwargs) -> float:
+        relevant_set, ranking_tuple = self._prepare(gt_pos, pd_rank)
         top_k = ranking_tuple[:self.k]
         dcg = 0.0
         for rank, item in enumerate(top_k, start=1):

@@ -1,20 +1,39 @@
-from collections.abc import Sequence
 from math import isfinite
 from numbers import Real
 
+import numpy as np
+
+from ..data import Dataset
 from ..metrics.ranking import RankingMetric
+from ..experiment.result import Result
 
 
-class RankingEvaluator:
-    def __init__(self, metrics: Sequence[RankingMetric], rating_threshold: float = 4.0):
-        self._metrics = tuple(metrics)
+class BaseMethod:
+    def __init__(self, data=None, fmt="UIR", rating_threshold=4.0, seed=42, exclude_unknowns=True, verbose=False):
+        if fmt != "UIR":
+            raise ValueError("This baseline only supports UIR data")
+        if not exclude_unknowns:
+            raise ValueError("This baseline requires exclude_unknowns=True")
+        if isinstance(rating_threshold, bool) or not isinstance(rating_threshold, Real) or not isfinite(rating_threshold):
+            raise ValueError("Rating threshold must be a finite number")
+        self.data = data
+        self.seed = seed
+        self.rating_threshold = float(rating_threshold)
+        self.train_set = None
+        self.test_set = None
+        self.val_set = None
+        self.diagnostics = {}
 
-        if not self._metrics:
+    @staticmethod
+    def _validate_metrics(metrics):
+        metrics = tuple(metrics)
+
+        if not metrics:
             raise ValueError("At least one metric is required")
 
         visited = set()
 
-        for metric in self._metrics:
+        for metric in metrics:
             if not isinstance(metric, RankingMetric):
                 raise TypeError("Each metric must be a RankingMetric")
 
@@ -23,10 +42,7 @@ class RankingEvaluator:
 
             visited.add(metric.name)
 
-        if isinstance(rating_threshold, bool) or not isinstance(rating_threshold, Real) or not isfinite(rating_threshold):
-            raise ValueError("Rating threshold must be a finite number")
-
-        self._rating_threshold = float(rating_threshold)
+        return metrics
 
     def _validate_records(self, records):
         visited = set()
@@ -66,7 +82,10 @@ class RankingEvaluator:
         if train_pairs & test_pairs:
             raise ValueError("Train and test must not overlap")
 
-    def evaluate(self, model, train_set, test_set) -> dict:
+    def _evaluate(self, model, train_set, test_set, metrics) -> dict:
+        if not getattr(model, "is_fitted", False):
+            raise ValueError("Model must be fitted")
+
         # Train và test phải dùng chung bảng ánh xạ ID.
         if train_set.uid_map != test_set.uid_map or train_set.iid_map != test_set.iid_map:
             raise ValueError("Train and test must share mappings")
@@ -127,7 +146,7 @@ class RankingEvaluator:
             relevant = set()
 
             for _, item_id, rating in selected:
-                if item_id in known_items and rating >= self._rating_threshold:
+                if item_id in known_items and rating >= self.rating_threshold:
                     relevant.add(item_id)
 
             if not relevant:
@@ -149,8 +168,8 @@ class RankingEvaluator:
 
             scores = {}
 
-            for metric in self._metrics:
-                scores[metric.name] = metric.compute(relevant, ranking)
+            for metric in metrics:
+                scores[metric.name] = metric.compute(gt_pos=relevant, pd_rank=ranking)
 
             per_user[user_id] = scores
 
@@ -162,7 +181,7 @@ class RankingEvaluator:
         # Tính trung bình: mỗi user được đánh giá có trọng số bằng nhau.
         averages = {}
 
-        for metric in self._metrics:
+        for metric in metrics:
             total = 0.0
 
             for scores in per_user.values():
@@ -175,3 +194,73 @@ class RankingEvaluator:
             "per_user": per_user,
             "diagnostics": diagnostics,
         }
+
+    def build(self, train_data, test_data, val_data=None):
+        """Tạo hai Dataset chung mapping; lọc unknown trong test như trước."""
+        if val_data is not None:
+            raise ValueError("This baseline only supports train and test")
+        train = list(train_data)
+        test = list(test_data)
+        train_pairs = self._validate_records(train)
+        test_pairs = self._validate_records(test)
+        if not train or not test:
+            raise ValueError("Train and test must not be empty")
+        if train_pairs & test_pairs:
+            raise ValueError("Train and test must not overlap")
+        train_set = Dataset.from_uir(train, seed=self.seed)
+        users = []
+        items = []
+        ratings = []
+
+        for user_id, item_id, rating in test:
+            if user_id not in train_set.uid_map or item_id not in train_set.iid_map:
+                continue
+            users.append(train_set.uid_map[user_id])
+            items.append(train_set.iid_map[item_id])
+            ratings.append(rating)
+
+        if not ratings:
+            raise ValueError("No known test interactions remain")
+
+        uir = (np.asarray(users, dtype=np.int32), np.asarray(items, dtype=np.int32), np.asarray(ratings, dtype=np.float32))
+        test_set = Dataset(train_set.num_users, train_set.num_items, train_set.uid_map, train_set.iid_map, uir, seed=self.seed)
+        self.train_set = train_set
+        self.test_set = test_set
+        return self
+
+    def evaluate(self, model, metrics, user_based=False, show_validation=True):
+        # Ranking luôn lấy trung bình theo user; baseline chưa có validation.
+        metrics = self._validate_metrics(metrics)
+        if self.train_set is None or self.test_set is None:
+            raise ValueError("Build train and test datasets before evaluation")
+        model.fit(self.train_set)
+        model.transform(self.test_set)
+        result = self._evaluate(model, self.train_set, self.test_set, metrics)
+        self.diagnostics = result["diagnostics"]
+        metric_user_results = {}
+        for metric in metrics:
+            metric_user_results[metric.name] = {}
+            for user_id, scores in result["per_user"].items():
+                metric_user_results[metric.name][user_id] = scores[metric.name]
+        return Result(model.name, result["averages"], metric_user_results), None
+
+
+def ranking_eval(model, metrics, train_set, test_set, val_set=None, rating_threshold=4.0, exclude_unknowns=True, verbose=False):
+    """Đánh giá model đã fit; trả kết quả theo thứ tự metrics."""
+    if val_set is not None:
+        raise ValueError("This baseline only supports train and test")
+    method = BaseMethod(rating_threshold=rating_threshold, exclude_unknowns=exclude_unknowns)
+    metrics = tuple(metrics)
+    if not metrics:
+        return [], []
+    metrics = method._validate_metrics(metrics)
+    result = method._evaluate(model, train_set, test_set, metrics)
+    avg_results = []
+    user_results = []
+    for metric in metrics:
+        avg_results.append(result["averages"][metric.name])
+        scores = {}
+        for user_id, selected in result["per_user"].items():
+            scores[user_id] = selected[metric.name]
+        user_results.append(scores)
+    return avg_results, user_results

@@ -1,0 +1,23 @@
+"""Hệ thống gợi ý items theo user."""
+
+from implement.models import MF
+from cornac.eval_methods import StratifiedSplit
+from implement.datasets import movielens
+from implement.serving.app import App
+
+
+SEED = 3005
+
+DATA = movielens.load_feedback()
+ITEM_METADATA = movielens.load_movies()
+
+model = MF(seed=SEED)
+
+eval_method = StratifiedSplit(data=DATA, seed=SEED, fmt="UIR")
+
+App(
+    data=DATA,
+    model=model,
+    eval_method=eval_method,
+    item_metadata=ITEM_METADATA,
+).run()

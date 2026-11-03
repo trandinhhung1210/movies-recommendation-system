@@ -1,7 +1,8 @@
 """Hệ thống gợi ý items theo user."""
 
 from implement.models import MF
-from cornac.eval_methods import StratifiedSplit
+from implement.eval_methods import StratifiedSplit
+from implement.metrics import Recall, NDCG
 from implement.datasets import movielens
 from implement.serving.app import App
 
@@ -20,4 +21,5 @@ App(
     model=model,
     eval_method=eval_method,
     item_metadata=ITEM_METADATA,
+    metrics=[Recall(10), NDCG(10)],
 ).run()

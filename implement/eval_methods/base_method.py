@@ -208,6 +208,10 @@ class BaseMethod:
         if train_pairs & test_pairs:
             raise ValueError("Train and test must not overlap")
         train_set = Dataset.from_uir(train, seed=self.seed)
+        ratings = np.asarray(train_set.uir_tuple[2], dtype=float)
+        train_set.min_rating = float(ratings.min())
+        train_set.max_rating = float(ratings.max())
+        train_set.global_mean = float(ratings.mean())
         users = []
         items = []
         ratings = []

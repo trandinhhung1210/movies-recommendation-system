@@ -4,6 +4,8 @@ from math import isfinite
 from numbers import Real
 from typing import Hashable
 import random
+import numpy as np
+from ..data import Dataset
 Interaction = tuple[Hashable, Hashable, float]
 
 
@@ -101,3 +103,25 @@ class StratifiedSplit(SplitStrategy):
             )
         return train,test
         
+
+    def build(self, interactions):
+        """Chia dữ liệu và trả hai Dataset dùng chung mapping; bỏ unknown trong test."""
+        train, test = self.split(interactions)
+        train_set = Dataset.from_uir(train, seed=self._seed)
+        users = []
+        items = []
+        ratings = []
+
+        for user_id, item_id, rating in test:
+            if user_id not in train_set.uid_map or item_id not in train_set.iid_map:
+                continue
+            users.append(train_set.uid_map[user_id])
+            items.append(train_set.iid_map[item_id])
+            ratings.append(rating)
+
+        if not ratings:
+            raise ValueError("No known test interactions remain")
+
+        uir = (np.asarray(users, dtype=np.int32), np.asarray(items, dtype=np.int32), np.asarray(ratings, dtype=np.float32))
+        test_set = Dataset(train_set.num_users, train_set.num_items, train_set.uid_map, train_set.iid_map, uir, seed=self._seed)
+        return train_set, test_set

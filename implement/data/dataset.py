@@ -23,6 +23,11 @@ class Dataset:
         self.seed = seed
         self.rng = get_rng(seed)
         self.num_ratings = len(uir_tuple[0])
+        
+        ratings = np.asarray(uir_tuple[2], dtype=float)
+        self.min_rating = float(ratings.min()) if ratings.size else None
+        self.max_rating = float(ratings.max()) if ratings.size else None
+        self.global_mean = float(ratings.mean()) if ratings.size else None
     
     @property
     def user_ids(self) -> list:

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from math import isfinite
 from numbers import Real
 
-from starter.metrics.ranking import RankingMetric
+from ..metrics.ranking import RankingMetric
 
 
 class RankingEvaluator:
@@ -66,9 +66,17 @@ class RankingEvaluator:
         if train_pairs & test_pairs:
             raise ValueError("Train and test must not overlap")
 
-    def evaluate(self, model, train_records, test_records) -> dict:
-        train = list(train_records)
-        test = list(test_records)
+    def evaluate(self, model, train_set, test_set) -> dict:
+        # Train và test phải dùng chung bảng ánh xạ ID.
+        if train_set.uid_map != test_set.uid_map or train_set.iid_map != test_set.iid_map:
+            raise ValueError("Train and test must share mappings")
+        if model.uid_map != train_set.uid_map or model.iid_map != train_set.iid_map:
+            raise ValueError("Model and train must share mappings")
+        if model.num_users != train_set.num_users or model.num_items != train_set.num_items:
+            raise ValueError("Model and train dimensions must match")
+
+        train = list(zip(*train_set.uir_tuple))
+        test = list(zip(*test_set.uir_tuple))
 
         self._validate(model, train, test)
 
@@ -133,7 +141,8 @@ class RankingEvaluator:
                 if item_id not in seen[user_id]:
                     candidates.append(item_id)
 
-            ranking = tuple(model.rank(user_id, candidates))
+            ranking, _ = model.rank(user_idx=user_id, item_indices=candidates, k=-1)
+            ranking = tuple(ranking)
 
             if len(ranking) != len(candidates) or set(ranking) != set(candidates):
                 raise ValueError("Model must return every candidate exactly once")

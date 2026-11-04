@@ -129,7 +129,7 @@ class MF(Recommender, ANNMixin):
                - u_biases, i_biases: khởi tạo bằng 0 (để ban đầu dự đoán = global_mean)
           """
           # Tạo bộ sinh số ngẫu nhiên với seed xác định
-          rng = np.random.default_rng(self.seed)
+          rng = np.random.RandomState(self.seed)
 
           # Chỉ khởi tạo nếu chưa có (tránh ghi đè pre-trained weights)
           if self.u_factors is None:
@@ -235,9 +235,11 @@ class MF(Recommender, ANNMixin):
           best_val_rmse = float("inf")
           no_improve = 0 # Số epoch liên tiếp không cải thiện
 
+          rng = np.random.RandomState(self.seed)
+
           for epoch in range(1, self.max_iter + 1):
                # Xáo trộn thứ tự xem rating trong mỗi epoch (SGD cần ngẫu nhiên)
-               rng = np.random.default_rng(self.seed + epoch if self.seed else None)
+               
                perm = rng.permutation(len(ratings))
 
                #====================================
@@ -303,6 +305,7 @@ class MF(Recommender, ANNMixin):
                                         print(f"Early stopping tại epoch {epoch}. "
                                               f"Val RMSE tốt nhất: {best_val_rmse:.4f}")
                                    break
+               lr *= 0.95
 
      def _compute_rmse(self, dataset):
           """Tính Root Mean Squared Error trên 1 tập data

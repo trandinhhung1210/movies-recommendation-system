@@ -32,6 +32,28 @@ class TestResult(unittest.TestCase):
             "BPR     0.9877     2.2500\n",
         )
 
+    def test_empty_experiment_result_is_safe_to_format(self):
+        self.assertEqual(str(ExperimentResult()), "Không có kết quả.\n")
+
+    def test_result_rejects_invalid_values(self):
+        with self.assertRaises(ValueError):
+            Result("", {"MAE": 0.1}, {})
+        with self.assertRaises(ValueError):
+            Result("MF", {}, {})
+        with self.assertRaises(ValueError):
+            Result("MF", {"MAE": float("nan")}, {})
+
+    def test_experiment_result_rejects_non_result_values(self):
+        with self.assertRaises(TypeError):
+            ExperimentResult([None])
+
+    def test_experiment_result_rejects_inconsistent_metrics(self):
+        results = ExperimentResult([Result("MF", {"MAE": 0.1}, {})])
+        results.append(Result("BPR", {"RMSE": 0.2}, {}))
+
+        with self.assertRaises(ValueError):
+            str(results)
+
 
 if __name__ == "__main__":
     unittest.main()

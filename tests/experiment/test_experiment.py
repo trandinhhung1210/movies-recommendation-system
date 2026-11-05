@@ -75,6 +75,59 @@ class TestExperiment(TestCase):
         self.assertIn("0.2500", output)
         self.assertIn("0.1500", output)
 
+    def test_run_accepts_model_generator(self):
+        eval_method = FakeEvalMethod(val_set=None)
+        models = (FakeModel(name) for name in ("MF", "BPR"))
+        experiment = Experiment(eval_method, models, metrics=[])
+
+        with patch("builtins.print"):
+            experiment.run()
+
+        self.assertEqual([result.model_name for result in experiment._result], ["MF", "BPR"])
+
+    def test_run_handles_missing_validation_result(self):
+        eval_method = FakeEvalMethod(val_set=object())
+        eval_method.evaluate = lambda **kwargs: (
+            Result("MF", {"MAE": 0.25}, {}),
+            None,
+        )
+        model = FakeModel("MF")
+        experiment = Experiment(eval_method, [model], metrics=[], show_validation=True)
+
+        with patch("builtins.print") as print_mock:
+            experiment.run()
+
+        self.assertEqual(experiment._val_result, [])
+        self.assertNotIn("VALIDATION:", print_mock.call_args.args[0])
+
+    def test_invalid_configuration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            Experiment(FakeEvalMethod(None), [], metrics=[])
+        with self.assertRaises(TypeError):
+            Experiment(None, [FakeModel("MF")], metrics=[])
+        with self.assertRaises(TypeError):
+            Experiment(FakeEvalMethod(None), [FakeModel("MF")], metrics=[], verbose="yes")
+
+    def test_evaluator_must_return_two_results(self):
+        eval_method = FakeEvalMethod(None)
+        eval_method.evaluate = lambda **kwargs: Result("MF", {"MAE": 0.1}, {})
+        experiment = Experiment(eval_method, [FakeModel("MF")], metrics=[])
+
+        with self.assertRaises(TypeError):
+            experiment.run()
+
+    def test_run_resets_validation_results(self):
+        eval_method = FakeEvalMethod(val_set=object())
+        experiment = Experiment(eval_method, [FakeModel("MF")], metrics=[])
+
+        with patch("builtins.print"):
+            experiment.run()
+        eval_method.val_set = None
+        with patch("builtins.print"):
+            experiment.run()
+
+        self.assertIsNone(experiment._val_result)
+
     def test_run_without_validation_does_not_store_validation_results(self):
         eval_method = FakeEvalMethod(val_set=None)
         model = FakeModel("MF")

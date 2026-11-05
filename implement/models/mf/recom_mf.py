@@ -100,7 +100,17 @@ class MF(Recommender, ANNMixin):
           seed = None,
      ):
           super().__init__(name=name, trainable=trainable, verbose=verbose)
-
+          
+          # Kiểm tra tính hợp lệ của hyperparameter
+          if k <= 0:
+               raise ValueError(f"k = {k} không hợp lệ. Yêu cầu k > 0")
+          if max_iter <= 0:
+               raise ValueError(f"max_iter = {max_iter} không hợp lệ. Yêu cầu max_iter >= 1")
+          if learning_rate <= 0.0:
+               raise ValueError(f"learning_rate = {learning_rate} không hợp lệ. Yêu cầu learning_rate > 0")
+          if lambda_reg < 0.0:
+               raise ValueError(f"lambda_reg = {lambda_reg} không hợp lệ. Yêu cầu lambda_reg >= 0")
+          
           #Hyperparameters
           self.k = k               
           self.max_iter = max_iter
@@ -364,7 +374,8 @@ class MF(Recommender, ANNMixin):
           ScoreException
                Khi item_idx được chỉ định nhưng không có trong tập train
           """
-
+          self._check_is_fitted()
+          
           # Nếu item_idx xác định: tính điểm 1 cặp cụ thể
           if item_idx is not None:
                if not self.knows_item(item_idx):

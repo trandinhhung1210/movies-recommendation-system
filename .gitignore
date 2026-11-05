@@ -19,3 +19,7 @@ ENV/
 .vscode/
 .idea/
 *.swp
+
+# LaTeX intermediate files
+main.*
+!main.tex

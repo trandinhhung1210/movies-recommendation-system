@@ -1,0 +1,55 @@
+\subsection{Tổng quan bài toán đánh giá từ đầu ra Model Layer}
+Sau khi được huấn luyện bằng train set, model đã học các tham số cần thiết để tính score cho từng cặp user--item. Với MF trong project, các tham số này biểu diễn đặc trưng tiềm ẩn của user và phim. Khi nhận một user cùng danh sách candidate item, phương thức \texttt{rank()} trả về hai thành phần: danh sách item đã được sắp thứ tự và các score tương ứng. Những item có score cao hơn được ưu tiên ở đầu ranking.
+
+Tuy nhiên, score hoặc ranking tự nó chưa cho biết chất lượng recommendation. Một ranking chỉ có thể được đánh giá khi đối chiếu với những tương tác được giữ riêng khỏi quá trình huấn luyện. Evaluation Layer thực hiện bước này: chuẩn bị train/test, xác định những item được xem là relevant, chấm ranking bằng Recall@K và NDCG@K, rồi tổng hợp kết quả của nhiều user.
+
+Cần phân biệt rating và score. Rating là đánh giá quan sát được trong dataset; score là giá trị do model tính để quyết định thứ tự ưu tiên. Bài toán top-K quan tâm đến việc phim nào được đưa lên đầu, nên một score không nhất thiết phải trùng rating thì ranking mới tốt. Hai metric được chọn đánh giá trực tiếp ranking thay vì sai số giữa score và rating.
+
+Về trình tự chạy thực tế, Evaluation Layer tham gia cả trước và sau khi model được fit: \texttt{StratifiedSplit} chuẩn bị dữ liệu trước, còn \texttt{BaseMethod.evaluate()} gọi model fit rồi mới chấm ranking. Toàn bộ quá trình được điều phối theo thứ tự: chuẩn bị dữ liệu, huấn luyện model, tạo ranking và tính metric.
+
+\subsection{Các thành phần kiến trúc trong sơ đồ UML}
+Tầng này gồm gói \texttt{eval\_methods} và gói \texttt{metrics}. Gói thứ nhất quyết định cách tạo train/test và tổ chức một lượt đánh giá; gói thứ hai chứa giao diện metric cùng hai công thức Recall và NDCG.
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{evaluation_layer/architecture/figures/evaluation-uml.png}
+\caption{UML của Evaluation Layer và các lớp liên quan.}
+\label{fig:eval-overview}
+\end{figure}
+
+\subsection{Các luồng điều phối đánh giá trong hệ thống}
+\subsubsection{Luồng build dữ liệu trong BaseMethod}
+Phương thức \texttt{build(train\_data, test\_data)} nhận hai danh sách interaction có dạng $(u,i,r)$ và chuyển chúng thành các đối tượng \texttt{Dataset} mà model có thể sử dụng. Quy trình gồm bốn bước:
+\begin{enumerate}
+\item \textbf{Kiểm tra input.} Mỗi interaction phải có đủ user, item, rating; rating phải hữu hạn; ID phải dùng được làm key. Không chấp nhận cặp user--item trùng hoặc cùng xuất hiện ở cả train và test.
+\item \textbf{Build train set.} Gọi \texttt{Dataset.from\_uir(train)} để tạo mapping từ ID gốc sang index nội bộ. Các thống kê \texttt{min\_rating}, \texttt{max\_rating}, \texttt{global\_mean} được tính từ train và bổ sung vào đối tượng train theo yêu cầu của \texttt{Recommender.fit()}.
+\item \textbf{Build test set trên mapping của train.} Mỗi interaction test được đổi ID sang index bằng mapping đã có. Nếu user hoặc item chưa xuất hiện trong train, interaction đó bị loại. Nếu không còn interaction hợp lệ, \texttt{build()} báo lỗi.
+\item \textbf{Lưu trạng thái.} Gán hai Dataset cho \texttt{train\_set} và \texttt{test\_set}. Hai tập dùng chung mapping để một index luôn chỉ cùng một user hoặc item khi model và evaluator trao đổi dữ liệu.
+\end{enumerate}
+Ví dụ, nếu train ánh xạ phim A thành index 0 và phim B thành index 1, test phải dùng đúng quy ước này. Tự tạo mapping riêng cho test có thể khiến index 0 chỉ một phim khác; khi đó chương trình vẫn có thể chạy nhưng đang chấm sai item. Mapping và thống kê rating chỉ được học từ train, không lấy thông tin test để bổ sung vào train.
+
+\subsubsection{Luồng phân chia StratifiedSplit kết nối với BaseMethod}
+\texttt{StratifiedSplit} kế thừa \texttt{BaseMethod}. Khi khởi tạo, lớp gọi constructor của lớp cha để thiết lập các cấu hình chung, sau đó kiểm tra \texttt{test\_size} và seed. Lời gọi \texttt{split(data)} tạo hai danh sách interaction; tiếp theo, \texttt{build(train, test)} kế thừa từ lớp cha chuyển chúng thành Dataset.
+
+Như vậy, \texttt{split()} trả lời câu hỏi interaction nào thuộc train hoặc test, còn \texttt{build()} giải quyết mapping và định dạng dữ liệu. Sau khi khởi tạo thành công, đối tượng \texttt{StratifiedSplit} có thể dùng ngay phương thức \texttt{evaluate()} kế thừa. Lớp con không cần viết lại logic gọi model hay tính metric.
+\begin{figure}[H]
+\centering
+\includegraphics[width=.72\linewidth,trim=540 137 916 50,clip]{evaluation_layer/architecture/figures/evaluation-uml.png}
+\caption{Quan hệ kế thừa giữa StratifiedSplit và BaseMethod.}
+\end{figure}
+
+\subsubsection{Luồng tính điểm Recall và NDCG kết nối với RankingMetric}
+\texttt{RankingMetric} là abstract class quy định cấu hình K, thuộc tính \texttt{name} và phương thức \texttt{compute(gt\_pos, pd\_rank)}. Hai lớp \texttt{Recall} và \texttt{NDCG} kế thừa việc kiểm tra K và hàm \texttt{\_prepare()}, nhưng triển khai công thức \texttt{compute()} riêng.
+
+Trong mỗi lần đánh giá một user, evaluator truyền cùng relevant set và cùng ranking cho từng metric. Lời gọi \texttt{metric.compute(...)} không cần phân nhánh theo loại metric: object Recall tính Recall, object NDCG tính NDCG. Đây là điểm kết nối giữa công thức đánh giá và polymorphism trong thiết kế lớp.
+\begin{figure}[H]
+\centering
+\includegraphics[width=.72\linewidth,trim=20 22 1520 390,clip]{evaluation_layer/architecture/figures/evaluation-uml.png}
+\caption{Recall và NDCG cùng triển khai giao diện RankingMetric.}
+\end{figure}
+
+\subsubsection{Luồng đánh giá toàn diện một mô hình (Model Evaluation Flow)}
+\texttt{Experiment} gọi \texttt{evaluate(model, metrics)} trên đối tượng eval method. Sau khi kiểm tra metric và Dataset, phương thức này gọi \texttt{model.fit(train\_set)}, rồi \texttt{model.transform(test\_set)}. Trong lớp Recommender hiện tại, \texttt{transform()} là điểm mở rộng chưa có xử lý.
+
+Tiếp theo, \texttt{\_evaluate()} xử lý lần lượt các user: xác định candidate set và relevant set, gọi \texttt{model.rank(..., k=-1)} để lấy toàn bộ ranking, rồi gọi từng metric. Evaluator kiểm tra ranking có đủ candidate và không lặp item. Sau khi tính điểm từng user, nó lấy trung bình và tạo \texttt{Result}. Kết quả trả về là \texttt{(test\_result, None)} vì phiên bản này chưa hỗ trợ validation.
+
+Hàm \texttt{ranking\_eval()} trong UML là hàm cấp module, dành cho model đã fit; nó tái sử dụng \texttt{\_evaluate()} mà không huấn luyện lại. Hàm này không phải phương thức của \texttt{BaseMethod}.

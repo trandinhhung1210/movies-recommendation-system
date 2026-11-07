@@ -1,0 +1,68 @@
+\subsection{Các Mẫu Thiết  Kế trong tầng Dữ liệu}
+\subsubsection{Factory Method kết hợp Constructor tiêu chuẩn trong Dataset}
+Trong lớp \texttt{Dataset}, việc khởi tạo đối tượng được thiết kế theo mẫu \emph{Factory Method} thông qua phương thức lớp \texttt{@classmethod Dataset.from\_uir(cls, data, seed=None)} đặt cạnh constructor tiêu chuẩn \texttt{Dataset.\_\_init\_\_()}. Vai trò của từng thành phần trong thiết kế này như sau:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Thành phần & Vai trò trong thiết kế \texttt{Dataset}\\
+\midrule
+\texttt{Dataset.from\_uir(data, seed)} & \emph{Factory Method}: nhận danh sách tương tác thô \texttt{[(uid, iid, r), ...]}, tự động xây mới \texttt{uid\_map}, \texttt{iid\_map}, đóng gói mảng NumPy 32-bit \texttt{uir\_tuple} rồi gọi \texttt{cls(...)}.\\
+\texttt{Dataset.\_\_init\_\_(...)} & Constructor: trực tiếp nhận các bảng ánh xạ \texttt{uid\_map}, \texttt{iid\_map} và \texttt{uir\_tuple} đã được xây dựng sẵn từ bên ngoài.\\
+\texttt{BaseMethod.build()} & Client sử dụng cả hai cơ chế: gọi \texttt{Dataset.from\_uir(train)} để tạo \texttt{train\_set} và gọi \texttt{Dataset(...)} với bảng ánh xạ của \texttt{train\_set} để tạo \texttt{test\_set}.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Lý do lựa chọn và đánh đổi:\\}
+Nếu dồn toàn bộ logic xây dựng bảng ánh xạ vào trong \texttt{\_\_init\_\_(self, data)}, mỗi lần tạo một đối tượng \texttt{Dataset} mới từ dữ liệu test, lớp sẽ tự động sinh ra một \texttt{uid\_map} và \texttt{iid\_map} độc lập. Khi đó, chỉ số $0$ trong \texttt{test\_set} sẽ không còn chỉ cùng một bộ phim với chỉ số $0$ trong \texttt{train\_set}, làm sai lệch hoàn toàn bước chấm điểm của Evaluation Layer.
+
+Việc tách riêng \texttt{from\_uir()} và \texttt{\_\_init\_\_()} giải quyết triệt để vấn đề này: \texttt{from\_uir()} đảm nhận kịch bản ``tạo mới không gian ánh xạ từ dữ liệu thô'', còn \texttt{\_\_init\_\_()} đảm nhận kịch bản ``khởi tạo tập dữ liệu con chia sẻ không gian ánh xạ có sẵn''. Đánh đổi nhỏ của thiết kế này là người dùng khi muốn khởi tạo nhanh một \texttt{Dataset} từ danh sách tuple cần gọi \texttt{Dataset.from\_uir(data)} thay vì gọi trực tiếp \texttt{Dataset(data)}.
+
+\subsubsection{Lazy Initialization và Caching cho cấu trúc dữ liệu nặng}
+Hai thuộc tính \texttt{csr\_matrix} và \texttt{user\_data} của lớp \texttt{Dataset} được cài đặt theo mẫu \emph{Lazy Initialization} (kết hợp \emph{Virtual Proxy} thông qua \texttt{@property} của Python):
+
+\begin{lstlisting}
+@property
+def csr_matrix(self):
+    if not hasattr(self, "_csr_matrix") or self._csr_matrix is None:
+        self._csr_matrix = csr_matrix(
+            (self.uir_tuple[2], (self.uir_tuple[0], self.uir_tuple[1])),
+            shape=(self.num_users, self.num_items),
+            dtype=np.float32
+        )
+    return self._csr_matrix
+\end{lstlisting}
+
+\paragraph{Lý do lựa chọn và đánh đổi:\\}
+Không phải mọi giai đoạn hay mọi thuật toán đều cần đến cả ma trận thưa CSR lẫn từ điển lịch sử \texttt{user\_data}. Cụ thể, trong suốt 20 epoch huấn luyện của \texttt{MF.\_fit\_sgd()}, mô hình chỉ truy cập trực tiếp vào ba mảng một chiều trong \texttt{train\_set.uir\_tuple}; tương tự, đối tượng \texttt{test\_set} trong \texttt{BaseMethod.\_evaluate()} chỉ dùng \texttt{uir\_tuple} mà không bao giờ gọi tới \texttt{test\_set.csr\_matrix} hay \texttt{test\_set.user\_data}.
+\begin{itemize}
+\item \textbf{Ưu điểm:} Tránh hoàn toàn chi phí cấp phát bộ nhớ và thời gian CPU để tạo \texttt{csr\_matrix} và \texttt{user\_data} trên những đối tượng \texttt{Dataset} không dùng đến chúng (như \texttt{test\_set}), giúp quá trình \texttt{build()} diễn ra nhanh hơn. Khi một thuộc tính thực sự được gọi lần đầu, kết quả được lưu đệm vào \texttt{\_csr\_matrix} hoặc \texttt{\_user\_data} để mọi lần truy cập tiếp theo đạt độ phức tạp $O(1)$.
+\item \textbf{Đánh đổi:} Lần gọi đầu tiên tới \texttt{dataset.csr\_matrix} hoặc \texttt{dataset.user\_data} sẽ chịu thêm độ trễ $O(\mathrm{nnz})$ (tuyến tính theo tổng số tương tác) để khởi tạo cấu trúc dữ liệu, đồng thời dữ liệu sau khi đã lưu đệm sẽ nằm lại trong RAM cho tới khi đối tượng \texttt{Dataset} được thu hồi.
+\end{itemize}
+
+\subsubsection{Iterator / Generator Pattern cho các bộ sinh Batch huấn luyện}
+Ba phương thức \texttt{idx\_iter()}, \texttt{uir\_iter()} và \texttt{uij\_iter()} trong lớp \texttt{Dataset} được thiết kế theo mẫu \emph{Iterator / Generator Pattern} bằng cách sử dụng từ khóa \texttt{yield} của Python thay vì tạo và trả về một danh sách chứa toàn bộ các lô dữ liệu.
+\paragraph{Lý do lựa chọn và đánh đổi:}
+\begin{itemize}
+\item \textbf{Ưu điểm về bộ nhớ:} Mỗi thời điểm chỉ có duy nhất một lô dữ liệu kích thước \texttt{batch\_size} được cấp phát và trả về cho vòng lặp huấn luyện. Độ phức tạp bộ nhớ phụ thêm cho việc cắt lô chỉ là $O(\text{\texttt{batch\_size}})$ thay vì $O(\mathrm{nnz})$ (tổng số lượng tương tác). Điều này đặc biệt quan trọng với \texttt{uij\_iter()} vì việc sinh trước toàn bộ các cặp mẫu âm cho mọi epoch sẽ làm nhân đôi hoặc nhân ba dung lượng bộ nhớ cần thiết.
+\item \textbf{Đánh đổi về thời gian CPU:} Vì các lô dữ liệu và mẫu âm trong \texttt{uij\_iter()} được sinh động ở mỗi vòng lặp, CPU phải thực hiện lại phép cắt mảng và vòng lặp \texttt{while neg\_item in watched:} ở từng bước. Với những tập dữ liệu cực kỳ dày (khi người dùng đã xem gần hết danh mục phim), vòng lặp lấy mẫu âm có thể cần nhiều lần thử ngẫu nhiên hơn trước khi tìm được một phim chưa xem.
+\end{itemize}
+
+\subsubsection{Hybrid Storage trong Dataset}
+Một quyết định thiết kế quan trọng của tầng Dữ liệu là duy trì song song ba dạng cấu trúc dữ liệu bổ trợ nhau bên trong \texttt{Dataset}:
+\begin{center}
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+Cấu trúc dữ liệu & Kiểu cài đặt & Tác vụ được tối ưu hóa\\
+\midrule
+\texttt{uid\_map}, \texttt{iid\_map} & \texttt{dict} & Ánh xạ hai chiều giữa Raw ID và Internal Index với thời gian tra cứu $O(1)$.\\
+\texttt{uir\_tuple} & \texttt{tuple} 3 mảng \texttt{np.ndarray} (\texttt{int32}, \texttt{float32}) & Duyệt tuần tự toàn bộ tương tác trong mỗi epoch huấn luyện SGD (\texttt{MF.\_fit\_sgd}) với bộ nhớ liền kề, giảm 50\% RAM so với kiểu 64-bit mặc định.\\
+\texttt{\_csr\_matrix}, \texttt{\_user\_data} & \texttt{csr\_matrix}, \texttt{defaultdict} & Truy vấn nhanh danh sách phim đã xem của một người dùng bất kỳ trong \texttt{recommend()} (khi \texttt{remove\_seen=True}) và \texttt{uij\_iter()}.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Nếu chỉ lưu \texttt{csr\_matrix}, mỗi epoch của SGD sẽ phải giải nén lại tọa độ hàng/cột từ mảng \texttt{indptr}; ngược lại, nếu chỉ lưu \texttt{uir\_tuple}, mỗi lần kiểm tra các phim người dùng $u$ đã xem sẽ phải quét tuyến tính toàn bộ $100.836$ phần tử. Cấu trúc lai chấp nhận tốn thêm một lượng nhỏ bộ nhớ RAM (chỉ khoảng $1{,}2\text{ MB}$ cho \texttt{uir\_tuple} và $0{,}81\text{ MB}$ cho \texttt{csr\_matrix} trên tập MovieLens) để cả hai pha Huấn luyện và Gợi ý đều đạt tốc độ tối ưu.
+
+\subsubsection{Dependency Injection trong bộ nạp MovieLens}
+Tại tầng Datasets, hàm \texttt{load\_feedback()} nhận hai tham số \texttt{fpath} và \texttt{reader=None} theo kỹ thuật \emph{Dependency Injection}: cho phép truyền một đối tượng \texttt{Reader} đã cấu hình sẵn từ bên ngoài vào hàm, đồng thời vẫn cung cấp giá trị mặc định \texttt{Reader()} cho trường hợp sử dụng thông thường. Cách thiết kế này giúp hàm vừa ngắn gọn khi gọi ở \texttt{main.py} (\texttt{movielens.load\_feedback()}), vừa linh hoạt khi cần thử nghiệm các chiến lược lọc tần suất (\texttt{min\_user\_freq}, \texttt{min\_item\_freq}) hoặc nhị phân hóa (\texttt{bin\_threshold}) mà không phải viết lại hàm nạp dữ liệu.

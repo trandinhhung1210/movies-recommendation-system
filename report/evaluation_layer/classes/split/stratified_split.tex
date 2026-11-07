@@ -1,0 +1,94 @@
+\subsection{Phương pháp phân chia dữ liệu Stratified Split}
+\subsubsection{Nguyên tắc phân chia dữ liệu trước khi fit}
+Nếu dùng chính interaction đã có trong train để chấm model, kết quả có thể phản ánh việc model ghi nhớ dữ liệu thay vì tìm được sở thích chưa quan sát khi học. Test cần được giữ riêng ở mức cặp user--item. Hai dòng $(u,A,4)$ và $(u,A,5)$ vẫn là cùng một cặp, dù rating khác nhau; chia chúng sang hai tập vẫn để lộ tương tác với A. Triển khai hiện tại từ chối duplicate pair trước khi chia.
+
+Trong project, \emph{stratified} có nghĩa chia theo từng user, không phải chia theo các mức rating. Với mỗi user, một phần interaction được giữ cho test, phần còn lại dùng làm lịch sử train. Đây là protocol phù hợp với bài toán \emph{warm-start}: gợi ý thêm phim cho user mà model đã có dữ liệu để học.
+
+\subsubsection{Công thức xác định số lượng interaction test}
+Gọi $n_u$ là số interaction của user $u$ và $p\in(0,1)$ là \texttt{test\_size}. Số interaction test được chọn là
+\[
+t_u=\begin{cases}
+0,&n_u=1,\\
+\min\bigl(n_u-1,\max(1,\lfloor n_up\rfloor)\bigr),&n_u\geq2.
+\end{cases}
+\]
+Mỗi thành phần của công thức giải quyết một yêu cầu cụ thể:
+\begin{itemize}
+\item $\lfloor n_up\rfloor$ đổi tỷ lệ thành số lượng interaction nguyên.
+\item Thành phần $\max(1, \lfloor n_u p \rfloor)$ bảo đảm user có ít nhất hai interaction vẫn được chọn ít nhất một interaction test.
+\item Phép lấy $\min(n_u-1, t_u)$ giữ lại ít nhất một interaction train để user không trở thành unknown đối với model.
+\item Với singleton, interaction duy nhất ở lại train vì không thể tạo cả train và test cho user đó.
+\end{itemize}
+Với $p=0{,}2$, tác động của các điều kiện được thấy qua bảng sau:
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+$n_u$ & $\lfloor0{,}2n_u\rfloor$ & Test $t_u$ & Train $n_u-t_u$\\
+\midrule
+1 & 0 & 0 & 1\\
+2 & 0 & 1 & 1\\
+3 & 0 & 1 & 2\\
+5 & 1 & 1 & 4\\
+10 & 2 & 2 & 8\\
+20 & 4 & 4 & 16\\
+\bottomrule
+\end{tabular}
+\end{center}
+Như vậy, \texttt{test\_size=0.2} là tỷ lệ mục tiêu áp dụng theo user, không bảo đảm chính xác 20\% tổng dataset. Nếu có 100 user và mỗi user chỉ có hai interaction thì train/test thực tế là 50/50. Đây là hệ quả của chính sách giữ mỗi phía ít nhất một interaction, không phải lỗi của random sampling.
+
+\subsubsection{Quy trình các bước thực thi trong split()}
+Đầu tiên, method kiểm tra interaction và gom chúng vào dictionary theo user. Sau đó tạo một bộ sinh số ngẫu nhiên cục bộ bằng \texttt{random.Random(seed)}. Với mỗi nhóm, method tính $t_u$, dùng \texttt{sample(range(n), t\_u)} để lấy các index test không lặp rồi duyệt các interaction: index được chọn vào test, các index còn lại vào train.
+
+Ví dụ có ba user với các danh sách item $u_1:[A,B,C,D,E]$, $u_2:[A,C]$ và $u_3:[B]$. Với $p=0{,}2$, số test lần lượt là 1, 1, 0. Giả sử sampling chọn D cho $u_1$ và C cho $u_2$, kết quả là:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+User & Train & Test\\
+\midrule
+$u_1$ & A, B, C, E & D\\
+$u_2$ & A & C\\
+$u_3$ & B & ---\\
+\bottomrule
+\end{tabular}
+\end{center}
+Bảng minh họa một lựa chọn sampling có thể xảy ra, không khẳng định đây là output của seed 42. Tất cả user vẫn xuất hiện trong train. Tuy nhiên, D chỉ xuất hiện ở test trong ví dụ này, nên \texttt{build()} sẽ loại interaction $(u_1,D)$ vì model chưa biết item D. Điều này chỉ ra sự khác nhau giữa bảo đảm warm-start theo user và bảo đảm item có trong train.
+
+\subsubsection{Các tính chất bảo toàn của phép chia}
+Trước bước lọc unknown trong \texttt{build()}, đầu ra của \texttt{split()} phải thỏa:
+\begin{gather*}
+Q(D_{train})\cap Q(D_{test})=\varnothing,\\
+|D_{train}|+|D_{test}|=|D|,
+\end{gather*}
+trong đó $Q(D)=\{(u,i):(u,i,r)\in D\}$. Mỗi interaction xuất hiện đúng một phía, rating không bị thay đổi và mọi test user đều có lịch sử train. Method chọn index thay vì shuffle trực tiếp input nên không thay đổi thứ tự của danh sách gốc. Nếu tất cả user chỉ có một interaction, không có test nào được tạo và method báo lỗi.
+
+RNG được khởi tạo lại trong mỗi lần gọi \texttt{split()}. Với cùng input, cùng thứ tự user/interaction, cùng seed và môi trường chạy, output có thể tái lập. Thay thứ tự input có thể làm thay đổi sampling dù seed giữ nguyên. Hai seed khác nhau cũng có thể tình cờ tạo cùng một split, nhất là khi dữ liệu nhỏ.
+
+\subsubsection{Lý do lựa chọn chia phân tầng theo người dùng}
+MF cần lịch sử train để học biểu diễn user. Chia interaction theo user cho phép dành test riêng cho từng user mà vẫn kiểm soát được số interaction train của người đó. Với bản MovieLens đang dùng, mọi user có ít nhất 20 rating; tại $p=0{,}2$, mỗi user có ít nhất 4 interaction test trước lọc unknown và ít nhất 16 interaction train. Điều này tạo điều kiện chấm ranking từ nhiều positive tiềm năng thay vì chỉ một interaction giữ lại.
+
+Số rating giữa các user chênh lệch lớn. Một phép random split toàn cục chỉ kiểm soát tỷ lệ tổng thể, không bảo đảm tỷ lệ cho từng user. Với các user ít dữ liệu, nó cũng không bảo đảm luôn còn lịch sử train, dù rủi ro này nhỏ hơn khi mỗi user đã có ít nhất 20 rating. Chia theo user đưa điều kiện đó vào chính thuật toán thay vì trông chờ vào kết quả ngẫu nhiên.
+
+So với leave-one-out, tỷ lệ theo user giữ lại nhiều interaction test hơn ở user có lịch sử dài, phù hợp với việc quan sát Recall và NDCG trên nhiều relevant item. Đổi lại, lượng test không bằng nhau giữa các user; macro average được dùng ở bước tổng hợp để mỗi user vẫn có cùng trọng số. Việc chọn phương pháp này xuất phát từ mục tiêu warm-start và top-K của project, không có nghĩa đây là cách chia tốt nhất cho mọi recommender system.
+
+\subsubsection{Kiểm nghiệm thực tế trên tập dữ liệu MovieLens}
+Khi giữ nguyên thứ tự \texttt{ratings.csv}, dùng $p=0{,}2$, seed 42 và ngưỡng 4,0, bước chuẩn bị dữ liệu hiện tại cho kết quả:
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Đại lượng & Số lượng\\
+\midrule
+Interaction ban đầu & 100.836\\
+Interaction train & 80.896\\
+Interaction test trước lọc & 19.940\\
+Interaction test sau lọc unknown & 19.138\\
+Item xuất hiện trong train & 8.983\\
+User có ít nhất một positive test hợp lệ & 595\\
+\bottomrule
+\end{tabular}
+\end{center}
+Có 802 interaction test bị loại trong bước build. Kết quả này cho thấy tỷ lệ cấu hình, kích thước test trước lọc và test thực sự dùng để chấm là ba thông tin khác nhau. Bảng được tạo bằng bước split/build, không phải kết quả huấn luyện hoặc điểm metric của MF. Script tái tạo bảng được kèm theo chapter.
+
+\subsubsection{Giới hạn và phạm vi áp dụng của protocol}
+Random split không bảo toàn thời gian: một interaction xảy ra muộn có thể ở train trong khi interaction sớm hơn ở test. Mặc dù file rating có timestamp, pipeline UIR hiện chỉ dùng user, item và rating. Vì vậy, kết quả đánh giá không nên được diễn giải như một phép dự báo hành vi tương lai theo thời gian; mục tiêu đó cần temporal split.
+
+Phép chia cũng không giữ cố định tỷ lệ rating cao/thấp trong từng nhóm. Một user có thể không còn positive trong test sau sampling hoặc sau khi lọc item unknown và sẽ bị bỏ qua lúc tính metric. Giữ user trong train không bảo đảm user đó luôn được chấm. Khi báo cáo kết quả, cần đi kèm số user được đánh giá để làm rõ phạm vi mà điểm metric phản ánh.

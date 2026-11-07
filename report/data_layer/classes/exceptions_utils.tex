@@ -1,0 +1,49 @@
+\newpage
+\subsection{Hệ thống Exception Layer và Module CommonUtils}
+\subsubsection{Cây phân cấp ngoại lệ trong \texttt{implement/data/exceptions.py}}
+Thay vì để các lỗi dữ liệu phát sinh dưới dạng các ngoại lệ chung của Python khiến tầng gọi khó phân biệt nguyên nhân, tầng Dữ liệu định nghĩa một cây phân cấp gồm 5 lớp ngoại lệ chuyên biệt:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+Lớp ngoại lệ & Lớp cha & Ý nghĩa và trạng thái đóng gói thêm\\
+\midrule
+\texttt{RecommendationSystemError} & \texttt{Exception} & Lớp cơ sở trừu tượng cho mọi ngoại lệ nghiệp vụ trong hệ thống gợi ý.\\
+\texttt{DataFormatError} & \texttt{RecommendationSystemError} & Lỗi dòng dữ liệu thiếu cột ($<3$ cột) hoặc điểm đánh giá không phải số thực hợp lệ. Lưu thêm \texttt{line\_num} và \texttt{line\_content}.\\
+\texttt{EmptyDataError} & \texttt{RecommendationSystemError} & Lỗi tệp dữ liệu đầu vào không chứa bất kỳ bản ghi hợp lệ nào.\\
+\texttt{UserNotFoundError} & \texttt{RecommendationSystemError} & Lỗi truy vấn một mã người dùng chưa từng xuất hiện trong tập huấn luyện. Lưu thuộc tính \texttt{raw\_uid}.\\
+\texttt{ItemNotFoundError} & \texttt{RecommendationSystemError} & Lỗi truy vấn một mã bộ phim chưa từng xuất hiện trong tập huấn luyện. Lưu thuộc tính \texttt{raw\_iid}.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Đáng chú ý, lớp \texttt{DataFormatError} ghi đè phương thức \texttt{\_\_str\_\_()} để tự động ghép thêm vị trí dòng và nội dung dòng gây lỗi vào thông điệp gốc:
+\begin{lstlisting}
+def __str__(self):
+    msg = super().__str__()
+    if self.line_num is not None:
+        msg += f" (Dong {self.line_num}: '{self.line_content}')"
+    return msg
+\end{lstlisting}
+Khi tệp CSV có hàng trăm nghìn dòng bị hỏng ở một dòng bất kỳ, thông báo lỗi trả về sẽ chỉ rõ số dòng và chuỗi nguyên bản của dòng đó, giúp rút ngắn đáng kể thời gian kiểm tra dữ liệu.
+
+\subsubsection{Các hàm dùng chung trong \texttt{implement/utils/common.py}}
+Module \texttt{common} tập hợp 9 hàm tiện ích toán học, quản lý trạng thái ngẫu nhiên và thao tác mảng được sử dụng xuyên suốt tầng Dữ liệu và các tầng lân cận:
+\begin{enumerate}
+\item \textbf{\texttt{validate\_format(fmt: str, valid\_formats: list) -> str}:} Chuyển cả tham số \texttt{fmt} và danh sách \texttt{valid\_formats} về chữ in hoa (\texttt{.upper()}) để so sánh không phân biệt hoa thường (ví dụ truyền \texttt{"uir"} vẫn khớp với \texttt{"UIR"}). Nếu không thuộc danh sách hỗ trợ, hàm ném \texttt{ValueError}.
+\item \textbf{\texttt{get\_rng(seed)}:} Chuẩn hóa việc khởi tạo bộ sinh số ngẫu nhiên nhằm đảm bảo tính reproducibility:
+\begin{itemize}
+\item Nếu \texttt{seed is None}: trả về bộ sinh ngẫu nhiên mặc định của NumPy (\texttt{np.random.mtrand.\_rand}).
+\item Nếu \texttt{seed} là số nguyên (\texttt{numbers.Integral} hoặc \texttt{np.integer}): trả về \texttt{np.random.RandomState(seed)} mới.
+\item Nếu \texttt{seed} đã là một thực thể \texttt{np.random.RandomState}: trả về chính thực thể đó; các trường hợp kiểu dữ liệu khác sẽ ném \texttt{ValueError}.
+\end{itemize}
+\item \textbf{\texttt{estimate\_batches(n: int, batch\_size: int) -> int}:} Kiểm tra $\text{\texttt{batch\_size}} > 0$ và trả về số lượng batch cần thiết để duyệt hết $n$ phần tử theo công thức $\lceil n / \text{\texttt{batch\_size}} \rceil = \text{\texttt{int(np.ceil(n / batch\_size))}}$.
+\item \textbf{\texttt{clip(val, min\_val, max\_val)} và \texttt{sigmoid(val)}:} Giới hạn giá trị dự đoán nằm trong đoạn $[min\_val, max\_val]$ bằng \texttt{np.clip} và tính hàm kích hoạt $\sigma(x) = \frac{1}{1 + e^{-x}}$.
+\item \textbf{\texttt{scale(values, target\_min, target\_max, source\_min=None, source\_max=None)}:} Thực hiện phép biến đổi chuẩn hóa tuyến tính Min--Max từ đoạn $[s_{\min}, s_{\max}]$ sang đoạn $[t_{\min}, t_{\max}]$:
+\[
+v_{\text{scaled}} = \frac{v - s_{\min}}{s_{\max} - s_{\min}} \cdot (t_{\max} - t_{\min}) + t_{\min}.
+\]
+Nếu mảng đầu vào có mọi phần tử bằng nhau ($s_{\max} = s_{\min}$), hàm tránh lỗi chia cho $0$ bằng cách trả về mảng hằng số có giá trị $t_{\min}$ (\texttt{np.full\_like(values, target\_min)}).
+\item \textbf{\texttt{safe\_indexing(X, indices)}, \texttt{intersects(x, y)} và \texttt{excepts(x, y)}:}
+Hàm \texttt{safe\_indexing} kiểm tra \texttt{hasattr(X, "shape")} để cắt mảng trực tiếp \texttt{X[indices]} với mảng NumPy/Pandas hoặc dùng list comprehension \texttt{[X[idx] for idx in indices]} với Python \texttt{list}. Hai hàm \texttt{intersects} và \texttt{excepts} dùng \texttt{np.isin(x, y)} (với \texttt{invert=False} và \texttt{invert=True}) để tìm tập giao $X \cap Y$ và tập hiệu $X \setminus Y$ theo cơ chế vector hóa.
+\end{enumerate}

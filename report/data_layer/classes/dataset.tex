@@ -1,0 +1,84 @@
+\subsection{Lớp Dataset: ánh xạ định danh, ma trận thưa và bộ sinh dữ liệu}
+\subsubsection{Bài toán ánh xạ định danh (ID Mapping) trong from\_uir()}
+Khi dữ liệu được đọc từ \texttt{Reader}, định danh người dùng và bộ phim là các chuỗi ký tự bất kỳ (chẳng hạn \texttt{"u1"}, \texttt{"193609"}). Để biểu diễn ma trận nhân tử ẩn $P \in \mathbb{R}^{|U|\times k}$ và $Q \in \mathbb{R}^{|I|\times k}$, mô hình cần mỗi người dùng và mỗi bộ phim tương ứng với một chỉ số hàng/cột nguyên liên tục từ $0$ đến $|U|-1$ và từ $0$ đến $|I|-1$.
+
+Phương thức lớp \texttt{Dataset.from\_uir(data, seed=None)} giải quyết bài toán này trong một lượt duyệt duy nhất qua danh sách \texttt{data}:
+\begin{itemize}
+\item Khởi tạo hai từ điển rỗng \texttt{uid\_map = \{\}} và \texttt{iid\_map = \{\}} cùng ba danh sách tạm \texttt{u\_list}, \texttt{i\_list}, \texttt{r\_list}.
+\item Với mỗi bộ ba \texttt{(uid, iid, rating)} trong \texttt{data}:
+\begin{itemize}
+\item Nếu \texttt{uid not in uid\_map}, gán \texttt{uid\_map[uid] = len(uid\_map)}.
+\item Nếu \texttt{iid not in iid\_map}, gán \texttt{iid\_map[iid] = len(iid\_map)}.
+\item Thêm chỉ số nguyên \texttt{uid\_map[uid]} vào \texttt{u\_list}, \texttt{iid\_map[iid]} vào \texttt{i\_list} và \texttt{rating} vào \texttt{r\_list}.
+\end{itemize}
+\item Đóng gói ba danh sách thành tuple gồm ba mảng NumPy một chiều có kiểu dữ liệu tối ưu bộ nhớ:
+\begin{lstlisting}
+uir_tuple = (
+    np.array(u_list, dtype=np.int32),
+    np.array(i_list, dtype=np.int32),
+    np.array(r_list, dtype=np.float32),
+)
+\end{lstlisting}
+\end{itemize}
+
+Ví dụ với 5 tương tác trong \texttt{tests/data.txt}, quá trình ánh xạ của \texttt{Dataset.from\_uir()} diễn ra như sau:
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule
+Thứ tự & Bộ ba gốc \texttt{(uid, iid, r)} & \texttt{uid\_map[uid]} & \texttt{iid\_map[iid]} & Bộ ba chỉ số nội bộ\\
+\midrule
+1 & \texttt{("u1", "i1", 4.0)} & \texttt{"u1"} $\to 0$ (mới) & \texttt{"i1"} $\to 0$ (mới) & $(0, 0, 4{,}0)$\\
+2 & \texttt{("u1", "i2", 3.0)} & \texttt{"u1"} $\to 0$ (đã có) & \texttt{"i2"} $\to 1$ (mới) & $(0, 1, 3{,}0)$\\
+3 & \texttt{("u2", "i1", 5.0)} & \texttt{"u2"} $\to 1$ (mới) & \texttt{"i1"} $\to 0$ (đã có) & $(1, 0, 5{,}0)$\\
+4 & \texttt{("u2", "i2", 2.0)} & \texttt{"u2"} $\to 1$ (đã có) & \texttt{"i2"} $\to 1$ (đã có) & $(1, 1, 2{,}0)$\\
+5 & \texttt{("u3", "i3", 1.0)} & \texttt{"u3"} $\to 2$ (mới) & \texttt{"i3"} $\to 2$ (mới) & $(2, 2, 1{,}0)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Kết thúc quá trình, \texttt{num\_users = 3}, \texttt{num\_items = 3}, \texttt{num\_ratings = 5}. Hai thuộc tính \texttt{@property user\_ids} và \texttt{@property item\_ids} trả về \texttt{list(self.uid\_map.keys())} và \texttt{list(self.iid\_map.keys())}. Vì từ điển chuẩn của Python (từ phiên bản 3.7 trở đi) bảo toàn thứ tự chèn khóa, phần tử tại vị trí \texttt{idx} của \texttt{user\_ids} và \texttt{item\_ids} chính là ID gốc tương ứng với chỉ số nội bộ \texttt{idx}. Nhờ đó, khi \texttt{Recommender.recommend()} cần đổi ngược danh sách chỉ số phim vừa xếp hạng sang mã phim gốc, nó chỉ cần gọi \texttt{[self.item\_ids[i] for i in ranked\_items]} trong thời gian $O(1)$ mỗi phần tử mà không cần lưu thêm từ điển ánh xạ ngược.
+
+\subsubsection{Biểu diễn ma trận tương tác thưa CSR (\texttt{csr\_matrix} và \texttt{matrix})}
+Thuộc tính \texttt{@property csr\_matrix} xây dựng ma trận tương tác kích thước $\text{\texttt{num\_users}} \times \text{\texttt{num\_items}}$ theo định dạng \textbf{Compressed Sparse Row} của thư viện SciPy:
+\begin{lstlisting}
+self._csr_matrix = csr_matrix(
+    (self.uir_tuple[2], (self.uir_tuple[0], self.uir_tuple[1])),
+    shape=(self.num_users, self.num_items),
+    dtype=np.float32
+)
+\end{lstlisting}
+Thay vì lưu toàn bộ $|U| \times |I|$ ô của ma trận dày (\emph{dense matrix}), cấu trúc CSR chỉ lưu ba mảng một chiều cho $\mathrm{nnz}$ -- số phần tử khác không (tức tổng số lượt tương tác thực tế trong dữ liệu): mảng giá trị \texttt{data} ($\mathrm{nnz}$ số \texttt{float32}), mảng chỉ số cột \texttt{indices} ($\mathrm{nnz}$ số \texttt{int32}) và mảng con trỏ đầu hàng \texttt{indptr} ($|U|+1$ số \texttt{int32}). Trên tập MovieLens của dự án ($|U|=610$ người dùng, $|I|=9.724$ bộ phim, và tổng số tương tác $\mathrm{nnz}=100.836$):
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Phương pháp lưu trữ ma trận & Công thức dung lượng (\texttt{32-bit}) & Bộ nhớ tiêu thụ\\
+\midrule
+Ma trận dày (\texttt{np.ndarray} 2D) & $610 \times 9.724 \times 4\text{ bytes}$ & $\approx 23{,}73\text{ MB}$\\
+Ma trận thưa CSR (\texttt{scipy.sparse.csr\_matrix}) & $(2 \times 100.836 + 611) \times 4\text{ bytes}$ & $\approx 0{,}81\text{ MB}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Cấu trúc CSR giúp giảm hơn $96{,}5\%$ bộ nhớ RAM, đồng thời cho phép truy xuất toàn bộ các phim người dùng $u$ đã xem trong \texttt{recommend()} (khi bật cờ \texttt{remove\_seen=True}) thông qua truy vấn hàng \texttt{csr\_matrix.getrow(user\_idx).indices} với thời gian chỉ tỉ lệ với số phim người đó đã xem. Ngoài ra, lớp cung cấp thuộc tính \texttt{@property matrix} trả về chính \texttt{self.csr\_matrix} làm \emph{alias} để tương thích với quy ước gọi của thư viện Cornac.
+
+\subsubsection{Cấu trúc gom nhóm lịch sử người dùng (\texttt{user\_data})}
+Thuộc tính \texttt{@property user\_data} duyệt qua \texttt{zip(users, items, ratings)} từ \texttt{uir\_tuple} một lần duy nhất (khi được gọi lần đầu) để gom lịch sử tương tác vào một \texttt{defaultdict(lambda: ([], []))} có dạng:
+\[
+\text{\texttt{user\_data}}[u] = \bigl([i_1, i_2, \dots],\ [r_1, r_2, \dots]\bigr).
+\]
+Cấu trúc này giúp tra cứu danh sách các bộ phim người dùng $u$ đã tương tác chỉ trong $O(1)$, phục vụ trực tiếp cho việc lấy mẫu âm trong \texttt{uij\_iter()}.
+
+\subsubsection{Các bộ sinh dữ liệu theo lô (Batch Generators)}
+Để hỗ trợ các thuật toán học theo lô (\emph{mini-batch SGD}) và học \emph{pairwise ranking}, \texttt{Dataset} cung cấp ba phương thức generator sử dụng từ khóa \texttt{yield}:
+\begin{enumerate}
+\item \textbf{Phương thức \texttt{idx\_iter(idx\_range, batch\_size=1, shuffle=False)}:}
+Khởi tạo mảng chỉ số tuần tự từ $0$ đến $\text{\texttt{idx\_range}}-1$ bằng \texttt{np.arange()}. Nếu \texttt{shuffle=True}, mảng chỉ số được xáo trộn tại chỗ thông qua bộ sinh ngẫu nhiên nội bộ \texttt{self.rng.shuffle()}. Vòng lặp bước nhảy \texttt{batch\_size} cắt và \texttt{yield} từng đoạn \texttt{indices[start : start + batch\_size]}. Ví dụ với $\text{\texttt{idx\_range}}=5$ và $\text{\texttt{batch\_size}}=2$, phương thức lần lượt sinh ra 3 lô chỉ số: \texttt{[0, 1]}, \texttt{[2, 3]} và \texttt{[4]}.
+\item \textbf{Phương thức \texttt{uir\_iter(batch\_size=1, shuffle=False, binary=False)}:}
+Duyệt qua các lô chỉ số \texttt{batch\_ids} từ \texttt{idx\_iter()} trên toàn bộ \texttt{num\_ratings} phần tử để trích xuất \texttt{batch\_users = self.uir\_tuple[0][batch\_ids]} và \texttt{batch\_items = self.uir\_tuple[1][batch\_ids]}. Nếu \texttt{binary=True}, mảng điểm đánh giá được thay bằng mảng toàn số $1{,}0$ (\texttt{np.ones\_like(batch\_items, dtype=np.float32)}); ngược lại lấy điểm thực \texttt{self.uir\_tuple[2][batch\_ids]}.
+\item \textbf{Phương thức \texttt{uij\_iter(batch\_size=1, shuffle=False, binary=False)}:}
+Sinh từng lô bộ ba \texttt{(batch\_users, batch\_pos\_items, batch\_neg\_items)} phục vụ các mô hình tối ưu hóa thứ tự cặp như BPR (\emph{Bayesian Personalized Ranking}). Với mỗi người dùng $u$ trong lô và tương tác dương $i^+ \in S_u$, phương thức lấy tập phim đã xem \texttt{watched = set(self.user\_data[user][0])} và rút ngẫu nhiên một phim $j^-$ từ quần thể $\{0, 1, \dots, |I|-1\}$ bằng vòng lặp \emph{rejection sampling}:
+\begin{lstlisting}
+neg_item = self.rng.choice(neg_population)
+while neg_item in watched:
+    neg_item = self.rng.choice(neg_population)
+\end{lstlisting}
+Trường hợp biên khi một người dùng đã xem toàn bộ các phim trong hệ thống ($\text{\texttt{len(watched)}} \ge \text{\texttt{self.num\_items}}$) cũng được kiểm tra trước vòng lặp và gán \texttt{batch\_neg\_items[idx] = -1} để tránh rơi vào vòng lặp vô hạn.
+\end{enumerate}

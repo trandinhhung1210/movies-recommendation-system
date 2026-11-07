@@ -1,0 +1,44 @@
+\subsection{Áp dụng Lập trình Hướng đối tượng (OOP) và Nguyên tắc SOLID}
+\subsubsection{Tính Đóng Gói}
+Tính đóng gói trong tầng Dữ liệu thể hiện ở ba khía cạnh: gom nhóm dữ liệu cùng phương thức xử lý vào một thực thể, kiểm soát truy cập tới các cấu trúc lưu đệm nội bộ thông qua \texttt{@property}, và đóng gói ngữ cảnh lỗi vào bên trong các lớp ngoại lệ.
+
+Thứ nhất, lớp \texttt{Dataset} gom toàn bộ trạng thái định hình một tập dữ liệu tương tác (\texttt{num\_users}, \texttt{num\_items}, \texttt{num\_ratings}, \texttt{uid\_map}, \texttt{iid\_map}, \texttt{uir\_tuple}, \texttt{rng}) và các hành vi thao tác trên tập dữ liệu đó (\texttt{csr\_matrix}, \texttt{user\_data}, \texttt{idx\_iter}, \texttt{uir\_iter}, \texttt{uij\_iter}) vào cùng một đối tượng. Evaluation Layer hay Model Layer chỉ cần truyền một tham chiếu \texttt{train\_set} hoặc \texttt{test\_set} duy nhất thay vì truyền rời rạc từng mảng chỉ số và từ điển ánh xạ.
+
+Thứ hai, các cấu trúc dữ liệu nặng hoặc cần tính toán dẫn xuất được đặt trong các thuộc tính nội bộ có tiền tố gạch dưới (\texttt{\_csr\_matrix}, \texttt{\_user\_data}) và chỉ cung cấp quyền đọc thông qua các \texttt{@property} là \texttt{csr\_matrix}, \texttt{matrix}, \texttt{user\_data}, \texttt{user\_ids} và \texttt{item\_ids}. Tương tự, trong lớp \texttt{Reader}, logic nhị phân hóa và lọc tần suất được tách vào phương thức nội bộ \texttt{\_filter(tuples)} để người dùng bên ngoài chỉ gọi giao diện công khai duy nhất là \texttt{read()}.
+
+Thứ ba, các lớp ngoại lệ trong \texttt{exceptions.py} đóng gói dữ liệu ngữ cảnh ngay bên trong đối tượng lỗi: \texttt{DataFormatError} lưu trữ \texttt{line\_num} và \texttt{line\_content}, trong khi \texttt{UserNotFoundError} và \texttt{ItemNotFoundError} lưu trữ \texttt{raw\_uid} và \texttt{raw\_iid}. Nhờ vậy, thông tin phục vụ gỡ lỗi đi kèm trực tiếp với đối tượng ngoại lệ thay vì bị phân mảnh ở nơi bắt lỗi.
+
+\subsubsection{Tính Trừu Tượng}
+Tính trừu tượng giúp che giấu chi tiết cài đặt cấp thấp để các tầng phía trên làm việc trên những khái niệm bậc cao của bài toán gợi ý:
+\begin{itemize}
+\item \textbf{Trừu tượng hóa nguồn dữ liệu vật lý:} Module \texttt{movielens} và lớp \texttt{Reader} che giấu toàn bộ chi tiết về đường dẫn tệp, bảng mã UTF-8, dòng tiêu đề, ký tự phân cách cột và cách xử lý dấu ngoặc kép trong CSV. Khi \texttt{main.py} hoặc \texttt{compare.py} gọi \texttt{movielens.load\_feedback()}, chúng nhận ngay danh sách các bộ ba tương tác $(u, i, r)$ đã sạch mà không cần biết tệp gốc được lưu trữ như thế nào.
+\item \textbf{Trừu tượng hóa cấu trúc lưu trữ trong bộ nhớ:} Khi \texttt{Recommender.recommend()} cần lấy các bộ phim người dùng đã xem qua \texttt{train\_set.csr\_matrix} hoặc khi một thuật toán xếp hạng cặp gọi \texttt{dataset.uij\_iter(batch\_size=256, shuffle=True)}, phía gọi chỉ tương tác với giao diện bậc cao mà không cần quan tâm việc \texttt{Dataset} đang nén ma trận bằng ba mảng \texttt{data}, \texttt{indices}, \texttt{indptr} của SciPy hay đang thực hiện vòng lặp \emph{rejection sampling} trên \texttt{user\_data} như thế nào.
+\end{itemize}
+
+\subsubsection{Tính Kế Thừa}
+Tính kế thừa được áp dụng trực tiếp trong việc xây dựng cây phân cấp ngoại lệ tại \texttt{implement/data/exceptions.py}. Lớp \texttt{RecommendationSystemError} kế thừa từ lớp \texttt{Exception} gốc của Python, đóng vai trò là lớp cơ sở chung cho toàn hệ thống. Từ lớp cơ sở này, bốn lớp con \texttt{DataFormatError}, \texttt{EmptyDataError}, \texttt{UserNotFoundError} và \texttt{ItemNotFoundError} cùng kế thừa và mở rộng theo từng tình huống lỗi cụ thể.
+
+Các lớp con gọi \texttt{super().\_\_init\_\_(...)} để tái sử dụng toàn bộ cơ chế lưu trữ thông điệp và truy vết ngăn xếp của lớp cha, đồng thời chỉ bổ sung những thuộc tính đặc thù của riêng mình. Cấu trúc phân cấp này cho phép phía gọi lựa chọn mức độ bắt lỗi linh hoạt: có thể bắt chính xác một lỗi cụ thể như \texttt{except DataFormatError:} khi đọc tệp, hoặc bắt ở mức tổng quát \texttt{except RecommendationSystemError:} để xử lý mọi lỗi nghiệp vụ phát sinh từ hệ thống gợi ý.
+
+\subsubsection{Tính Đa Hình}
+Tính đa hình trong tầng Dữ liệu xuất hiện dưới hai hình thức:
+\begin{enumerate}
+\item \textbf{\emph{Method Overriding}:}
+Lớp \texttt{DataFormatError} ghi đè phương thức \texttt{\_\_str\_\_(self)} của lớp cha. Khi một khối bắt lỗi tổng quát \texttt{except RecommendationSystemError} chuyển đối tượng lỗi thành chuỗi qua \texttt{str()} hoặc \texttt{print()}, Python tự động gọi phiên bản \texttt{\_\_str\_\_()} tương ứng với kiểu thực tế của đối tượng lúc chạy: nếu là \texttt{EmptyDataError}, nó trả về thông điệp cơ bản; nếu là \texttt{DataFormatError}, nó tự động nối thêm thông tin \texttt{"(Dòng ...: '...')"} vào cuối chuỗi.
+\item \textbf{Đa hình hàm và Duck Typing trong Python:}
+\begin{itemize}
+\item Hàm \texttt{safe\_indexing(X, indices)} trong \texttt{common.py} hoạt động đa hình trên cả mảng NumPy, đối tượng Pandas lẫn danh sách \texttt{list} thuần của Python. Cùng một lời gọi \texttt{safe\_indexing(X, idx)}, hàm kiểm tra đặc trưng hành vi \texttt{hasattr(X, "shape")} để chọn phép cắt vector hóa \texttt{X[indices]} hoặc list comprehension \texttt{[X[i] for i in indices]}.
+\item Hàm \texttt{get\_rng(seed)} chấp nhận tham số \texttt{seed} ở ba kiểu khác nhau (\texttt{None}, số nguyên \texttt{int}/\texttt{np.integer}, hoặc một đối tượng \texttt{np.random.RandomState} có sẵn) nhưng luôn trả về một giao diện sinh số ngẫu nhiên thống nhất.
+\item Hàm \texttt{load\_feedback(fpath, reader=None)} chấp nhận bất kỳ đối tượng \texttt{reader} nào cung cấp phương thức \texttt{read(fpath, fmt, sep, skip\_line)} mà không bắt buộc đối tượng đó phải thuộc đúng một lớp cố định.
+\end{itemize}
+\end{enumerate}
+
+\subsubsection{Các nguyên tắc SOLID được áp dụng trong tầng Dữ liệu}
+Bên cạnh 4 tính chất OOP, thiết kế của tầng Dữ liệu tuân thủ các nguyên tắc SOLID để đảm bảo khả năng bảo trì và mở rộng:
+\begin{itemize}
+\item \textbf{Single Responsibility Principle (SRP):} Mỗi lớp/module chỉ đảm nhận một trách nhiệm duy nhất và có một lý do duy nhất để thay đổi: \texttt{Reader} chuyên đọc và lọc dữ liệu thô từ tệp; \texttt{Dataset} chuyên quản lý bảng ánh xạ chỉ số, ma trận thưa và sinh batch trong bộ nhớ (hoàn toàn không chứa thao tác mở tệp \texttt{open()}); \texttt{movielens.py} chuyên đóng gói cấu hình đọc bộ dữ liệu MovieLens; \texttt{exceptions.py} chuyên định nghĩa các lớp lỗi; và \texttt{common.py} chuyên cung cấp các hàm toán học tiện ích.
+\item \textbf{Open/Closed Principle (OCP):} Thiết kế mở cho việc mở rộng nhưng đóng với việc sửa đổi. Khi cần tích hợp thêm một bộ dữ liệu mới (ví dụ \emph{Netflix Prize} hoặc \emph{Book-Crossing}), lập trình viên chỉ cần thêm một module mới vào \texttt{implement/datasets/} và tái sử dụng \texttt{Reader}, \texttt{Dataset} mà không phải chỉnh sửa mã nguồn trong \texttt{implement/data/}. Tương tự, khi cần thêm loại ngoại lệ mới, chỉ cần kế thừa \texttt{RecommendationSystemError}.
+\item \textbf{Liskov Substitution Principle (LSP):} Bốn lớp ngoại lệ con đều có thể thay thế hoàn toàn cho lớp cha \texttt{RecommendationSystemError} (và \texttt{Exception}) tại mọi vị trí bắt và xử lý lỗi mà không làm phá vỡ tính đúng đắn của chương trình.
+\item \textbf{Interface Segregation Principle (ISP):} Lớp \texttt{Dataset} không ép mọi thuật toán phải tiêu thụ cùng một biểu diễn dữ liệu duy nhất, mà phân tách thành các thuộc tính và phương thức chuyên biệt: mô hình MF duyệt trực tiếp \texttt{uir\_tuple} hoặc \texttt{uir\_iter()}; mô hình xếp hạng cặp dùng \texttt{uij\_iter()}; tác vụ lọc phim đã xem trong \texttt{recommend()} dùng \texttt{csr\_matrix}. Nhờ cơ chế khởi tạo trễ, thành phần nào không được gọi tới sẽ không tiêu tốn tài nguyên tính toán.
+\item \textbf{Dependency Inversion Principle (DIP):} Các tầng cấp cao (\texttt{eval\_methods}, \texttt{models}) chỉ phụ thuộc vào cấu trúc dữ liệu trừu tượng \texttt{Dataset} trong bộ nhớ thay vì phụ thuộc trực tiếp vào chi tiết đọc tệp CSV của \texttt{Reader}. Ngoài ra, hàm \texttt{load\_feedback(fpath, reader=None)} cho phép tiêm phụ thuộc đối tượng \texttt{reader} từ bên ngoài thay vì khóa cứng cấu hình bên trong hàm.
+\end{itemize}

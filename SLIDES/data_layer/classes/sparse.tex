@@ -1,0 +1,44 @@
+\begin{frame}{Biểu diễn ma trận: Dense vs SciPy CSR}
+\small Dữ liệu MovieLens: 610 users, 9.724 items, $nnz = 100.836$ tương tác ($\approx 1.7\%$ mật độ).
+\vspace{2mm}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Ma trận 2D}
+\centering
+\begin{tikzpicture}[scale=0.8]
+\draw[draw=slate,fill=slate!10] (0,0) rectangle (4,2.5);
+\foreach \x/\y in {0.5/2, 1.2/1.8, 2.5/2.2, 0.8/0.8, 3.2/0.5, 2.1/1.2} {
+  \fill[royal] (\x,\y) circle (2.2pt);
+}
+\node[font=\tiny,text=slate] at (2,0.3) {hơn 98.3\% ô rỗng (số 0)};
+\end{tikzpicture}
+
+\footnotesize
+$610 \times 9.724 \times 4\text{ bytes}$\\
+Dung lượng: {\color{red}\textbf{23.73 MB}}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Ma trận thưa CSR (SciPy)}
+\centering
+\begin{tikzpicture}[scale=0.8]
+\draw[draw=royal,fill=sky] (0,1.8) rectangle (4,2.4);
+\node[font=\scriptsize] at (2,2.1) {\texttt{data}: 100.836 giá trị};
+\draw[draw=royal,fill=sky] (0,1.0) rectangle (4,1.6);
+\node[font=\scriptsize] at (2,1.3) {\texttt{indices}: 100.836 cột};
+\draw[draw=royal,fill=sky] (0,0.2) rectangle (4,0.8);
+\node[font=\scriptsize] at (2,0.5) {\texttt{indptr}: 611 con trỏ hàng};
+\end{tikzpicture}
+
+\footnotesize
+$(2 \times 100.836 + 611) \times 4\text{ bytes}$\\
+Dung lượng: {\color{positive}\textbf{0.81 MB}}
+\end{block}
+\end{columns}
+
+\vspace{3mm}
+\begin{alertblock}{Tối ưu hóa kép}
+\textbf{Bộ nhớ:} Giảm hơn \textbf{96.5\%} RAM tiêu thụ.\\
+\textbf{Tốc độ:} \texttt{csr\_matrix.getrow(u).indices} truy xuất danh sách phim đã xem trong $O(\text{phim đã xem})$, tối ưu hóa việc loại trừ seen items khi gợi ý.
+\end{alertblock}
+\end{frame}

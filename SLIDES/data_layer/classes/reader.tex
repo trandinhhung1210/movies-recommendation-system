@@ -1,0 +1,67 @@
+\begin{frame}{Reader}
+\centering
+\begin{tikzpicture}[scale=0.88,transform shape]
+% Bước 1
+\node[box,text width=2.4cm] (s1) at (0,0) {
+  \textbf{1. Chuẩn hóa}\\
+  \footnotesize
+  \texttt{validate\_format}\\
+  Kiểm tra tệp tồn tại
+};
+
+% Bước 2
+\node[box,text width=2.4cm] (s2) at (3.1,0) {
+  \textbf{2. Đọc luồng}\\
+  \footnotesize
+  \texttt{with open(...)}\\
+  Bỏ \texttt{skip\_line}, \#, rỗng
+};
+
+% Bước 3
+\node[box,text width=2.4cm] (s3) at (6.2,0) {
+  \textbf{3. Cú pháp}\\
+  \footnotesize
+  Tách theo \texttt{sep}\\
+  $\ge 3$ cột, ép \texttt{float}\\
+  \textcolor{red}{Lỗi $\to$ ném ngoại lệ}
+};
+
+% Bước 4
+\node[box,text width=2.4cm] (s4) at (9.3,0) {
+  \textbf{4. Nhị phân}\\
+  \footnotesize
+  Nếu có $\tau_b$:\\
+  $r \ge \tau_b \implies 1.0$\\
+  $r < \tau_b \implies 0.0$
+};
+
+% Bước 5
+\node[box,text width=2.4cm] (s5) at (12.4,0) {
+  \textbf{5. Lọc tần suất}\\
+  \footnotesize
+  Đếm qua \texttt{Counter}\\
+  $c_U(u) \ge \text{min\_u}$\\
+  $c_I(i) \ge \text{min\_i}$
+};
+
+\draw[arr] (s1)--(s2);\draw[arr] (s2)--(s3);\draw[arr] (s3)--(s4);\draw[arr] (s4)--(s5);
+\end{tikzpicture}
+
+\vspace{3mm}
+\begin{columns}[T]
+\column{.45\textwidth}
+\begin{block}{Dữ liệu mẫu đầu vào (5 dòng)}
+\footnotesize
+\texttt{(u1, i1, 4.0)}, \texttt{(u1, i2, 3.0)}\\
+\texttt{(u2, i1, 5.0)}, \texttt{(u2, i2, 2.0)}\\
+\texttt{(u3, i3, 1.0)} $\to$ $c_I(i_1)=2, c_I(i_2)=2, c_I(i_3)=1$
+\end{block}
+\column{.53\textwidth}
+\begin{block}{Kết quả sau \texttt{\_filter()}}
+\footnotesize
+\textbf{Mặc định:} Giữ nguyên 5 bộ ba ban đầu.\\
+\textbf{$\text{bin\_threshold}=3.5$:} Điểm chuyển về $1.0$ hoặc $0.0$.\\
+\textbf{$\text{min\_item\_freq}=2$:} Loại bỏ \texttt{(u3, i3, 1.0)} vì $c_I < 2$.
+\end{block}
+\end{columns}
+\end{frame}

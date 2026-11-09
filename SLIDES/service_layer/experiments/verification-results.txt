@@ -1,0 +1,16 @@
+PASS Valid input
+PASS Retry invalid inputs
+PASS Quit at user
+PASS Quit at K
+PASS End of input
+PASS Before load
+PASS Invalid boolean K
+PASS Metadata title
+PASS Raw IDs without metadata
+PASS Unknown user handled
+PASS Excessive K handled
+PASS Missing metadata
+PASS Run cleanup
+PASS Run propagates metadata failure
+PASS Cleanup after failure
+15/15 PASS

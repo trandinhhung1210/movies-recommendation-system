@@ -1,0 +1,17 @@
+{
+  "python": "3.12.14",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "pandas": "2.2.3",
+  "sha256": {
+    "main.py": "e9581af3cfa4f0942fa12593901c22918f64e565d0619627087bb15657cec088",
+    "data/ratings.csv": "aa289ca83157595d0df6aea1be6a4ded676ddc4385472e8313a8ed9805352646",
+    "data/movies.csv": "5a5f32dd9bb3797b8e728a1b98958789d2b13f294a69fdfbc5727f8a9611aa07",
+    "implement/eval_methods/base_method.py": "1472d6d576a7bea0e05a1fccc92ed484ff703dcd04793a5e843c863e9393816d",
+    "implement/eval_methods/stratified_split.py": "f9e189400acc62399b3d0f854c0b696c223393c08e5c1131aca5630e2c7c8954",
+    "implement/metrics/ranking.py": "308b06fb502c684a0909a554d489dd019817365c7d3b2e6c4fdda7817de27f6f",
+    "implement/models/mf/recom_mf.py": "a321a6a8c228ddb37947406dd65857efe15108ad00139d74398d7e3bc2b2ff42",
+    "implement/models/recommender.py": "656712fb30aa258bdc67f15f68f01490ae12047ef17871cb63a52d1499f57cff",
+    "implement/serving/app.py": "7c4ea58f645269bd337e571f4d9983fbfd78c06e5501549c195ae3c5857e10a0"
+  }
+}

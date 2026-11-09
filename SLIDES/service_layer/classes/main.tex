@@ -1,0 +1,50 @@
+\begin{frame}{Recommendation flow}
+\begin{tikzpicture}
+\node[box,text width=2.7cm] (user) at (0,1) {App\\user ``1'', K = 5};
+\node[box,text width=2.7cm] (map) at (4.4,1) {Recommender\\uid\_map: ID $\to$ index};
+\node[box,text width=2.7cm] (rank) at (8.8,1) {rank()\\lấy top-5 item indices};
+\node[box,text width=2.7cm] (ids) at (8.8,-1.4) {item\_ids\\index $\to$ raw ID};
+\node[box,text width=2.7cm] (title) at (4.4,-1.4) {App + metadata\\raw ID $\to$ title};
+\node[box,text width=2.7cm] (out) at (0,-1.4) {output\_fn\\1. title, 2. title, ...};
+\draw[arr] (user)--(map);\draw[arr] (map)--(rank);\draw[arr] (rank)--(ids);\draw[arr] (ids)--(title);\draw[arr] (title)--(out);
+\end{tikzpicture}\par
+\medskip
+\textbf{API boundary:} App gọi \texttt{recommend(user\_id, k)} bằng raw ID.\\[2mm]
+\small Không truyền index nội bộ từ CLI; raw ID phải cùng kiểu với key trong uid\_map.
+\end{frame}
+
+\begin{frame}{Service output}
+\begin{columns}[T]
+\column{.66\textwidth}
+\begin{block}{Kết quả phục vụ}
+\small
+Gợi ý từ MF cho user 1:\\[3mm]
+1. Lawrence of Arabia (1962)\\[2mm]
+2. Boondock Saints, The (2000)\\[2mm]
+3. Shawshank Redemption, The (1994)\\[2mm]
+4. Yojimbo (1961)\\[2mm]
+5. Touch of Evil (1958)
+\end{block}
+\column{.30\textwidth}
+\textbf{Đã kiểm chứng}\par\medskip
+Fit / evaluate MF\\$\downarrow$\\save .pkl\\$\downarrow$\\load model\\$\downarrow$\\App.\_serve\_request()
+\end{columns}
+\medskip
+\footnotesize Chạy trên dữ liệu project, seed 3005, cấu hình MF mặc định. Đây là output text thực; các poster ở ví dụ metric không đại diện kết quả này.
+\end{frame}
+
+\begin{frame}{Error handling}
+\small
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{p{4cm}Xp{3.4cm}}
+\toprule
+Tình huống & Nơi xử lý & Kết quả\\\midrule
+User ID rỗng; K rỗng, không nguyên hoặc $\le0$ & App đọc request & Báo lỗi, nhập lại từ user ID\\
+User unknown; K quá lớn & Model phát ValueError, App bắt lỗi & Báo lỗi, tiếp tục phiên\\
+q hoặc hết input & App đọc request & Kết thúc bình thường\\
+Chưa có served model & App.\_serve\_request() & RuntimeError\\
+Metadata thiếu ID/title & App hiển thị kết quả & KeyError; run() dọn phiên\\\bottomrule
+\end{tabularx}
+\medskip
+\textbf{Không phải mọi lỗi đều được retry.} Lỗi dữ liệu/configuration ngoài các trường hợp được bắt sẽ kết thúc phiên.
+\end{frame}

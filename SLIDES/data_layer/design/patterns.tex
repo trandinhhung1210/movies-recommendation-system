@@ -1,0 +1,52 @@
+\begin{frame}{Design Patterns: Factory Method \& Lazy Initialization}
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{Factory Method trong \texttt{Dataset}}
+\footnotesize
+\textbf{\texttt{Dataset.from\_uir(data)}:}
+\begin{itemize}
+\item Nhận danh sách tương tác thô.
+\item Tự động sinh \texttt{uid\_map}, \texttt{iid\_map}.
+\item Tạo đối tượng \textbf{\texttt{train\_set}}.
+\end{itemize}
+\medskip
+\textbf{\texttt{Dataset.\_\_init\_\_(...)}} (Constructor):
+\begin{itemize}
+\item Nhận mapping đã có từ \texttt{train\_set}.
+\item Tạo \textbf{\texttt{test\_set}} dùng chung mapping.
+\end{itemize}
+\medskip
+\textcolor{royal}{\textbf{Giải quyết triệt để lỗi lệch index giữa train và test!}}
+\end{block}
+
+\column{.49\textwidth}
+\begin{block}{Lazy Initialization \& Caching}
+\footnotesize
+Khởi tạo cấu trúc dữ liệu nặng khi truy xuất lần đầu qua \texttt{@property}:
+\begin{itemize}
+\item \texttt{csr\_matrix}: Ma trận thưa SciPy.
+\item \texttt{user\_data}: Từ điển gom lịch sử.
+\end{itemize}
+\begin{center}
+\begin{tikzpicture}[scale=0.82,transform shape]
+% Hàng trên: luồng chính (Happy Path - Cache Hit)
+\node[box,text width=2.0cm,font=\footnotesize] (call) at (0,0) {Truy cập\\thuộc tính};
+\node[box,text width=2.2cm,font=\footnotesize] (check) at (2.8,0) {Đã có trong\\bộ đệm?};
+\node[box,text width=1.8cm,font=\footnotesize,fill=mint] (ret) at (5.7,0) {Trả về\\$O(1)$};
+
+% Hàng dưới: luồng khởi tạo (Cache Miss)
+\node[box,text width=2.5cm,font=\footnotesize,fill=amber!20] (create) at (2.8,-1.75) {Tạo mới $O(N)$\\lưu vào cache};
+
+% Mũi tên kết nối vuông vức, hoàn toàn không chồng chéo
+\draw[arr] (call) -- (check);
+\draw[arr] (check) -- node[above=1mm,font=\scriptsize\bfseries,text=royal]{Có} (ret);
+\draw[arr] (check) -- node[right=1mm,font=\scriptsize\bfseries,text=cambridgeRed]{Chưa} (create);
+\draw[arr] (create.east) -| node[pos=0.25,below=1mm,font=\scriptsize,text=slate]{Lưu cache} (ret.south);
+\end{tikzpicture}
+\end{center}
+
+\vspace{1.5mm}
+{\centering\textcolor{positive}{\textbf{Tránh tính toán thừa trên \texttt{test\_set}.}}\par}
+\end{block}
+\end{columns}
+\end{frame}

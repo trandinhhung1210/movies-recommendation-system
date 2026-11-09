@@ -1,0 +1,39 @@
+\begin{frame}{Recommender Base Class: Quản lý vòng đời \& Khuôn mẫu}
+\begin{columns}[T]
+\column{.50\textwidth}
+\begin{block}{Vòng đời \& Đóng gói trạng thái}
+\footnotesize
+\textbf{Method Chaining:}
+\texttt{model.fit(train).recommend("u1", k=5)}
+
+\smallskip
+\begin{itemize}
+\item \texttt{fit()}: Trích xuất metadata ($|U|, |I|, \mu, \text{maps}$), reset lazy cache ID (\texttt{\_\_user\_ids}), trả về \texttt{self}.
+\item \texttt{\_check\_is\_fitted()}: Bảo vệ mọi API dự đoán, ném \texttt{RuntimeError} nếu chưa qua huấn luyện.
+\item \textbf{Phân định tập mẫu:} Phân biệt \texttt{total\_users} (kích thước mapping) với \texttt{num\_users} (tập train).
+\end{itemize}
+\smallskip
+\textbf{Xử lý Cold-Start trong \texttt{rate()}:}
+\begin{itemize}
+\item Bắt \texttt{ScoreException} khi gặp user/item lạ.
+\item Fallback an toàn về \texttt{default\_score() = global\_mean}.
+\item Kẹp điểm hợp lệ: $\text{clip}(\hat{r}, r_{\min}, r_{\max})$.
+\end{itemize}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Quy trình Template Method \texttt{recommend()}}
+\centering
+\begin{tikzpicture}[node distance=5.8mm,scale=0.82,transform shape]
+\node[box,text width=4.8cm] (b1) {1. Ánh xạ Raw ID $\to$ Index $u$\\Kiểm tra tồn tại trong \texttt{uid\_map}};
+\node[box,text width=4.8cm,below=of b1] (b2) {2. Lọc phim đã xem qua CSR\\(\textit{Tùy chọn khi \texttt{remove\_seen=True}})};
+\node[box,text width=4.8cm,below=of b2] (b3) {3. Xếp hạng Top-$K$ qua \texttt{rank()}\\Phân vùng nhanh \texttt{argpartition}};
+\node[box,text width=4.8cm,below=of b3,fill=mint] (b4) {4. Ánh xạ ngược Index $\to$ Raw ID\\Lazy cache \texttt{item\_ids[i]}};
+
+\draw[arr] (b1) -- (b2);
+\draw[arr] (b2) -- (b3);
+\draw[arr] (b3) -- (b4);
+\end{tikzpicture}
+\end{block}
+\end{columns}
+\end{frame}

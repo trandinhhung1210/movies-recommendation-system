@@ -1,0 +1,94 @@
+\section{Model Layer}
+
+\begin{frame}{Model Layer: Luồng xử lý \& Vai trò}
+\centering
+\begin{tikzpicture}[scale=0.88,transform shape]
+% Khối Data Layer
+\node[box,text width=2.6cm,fill=sky] (data) at (0,0) {
+  \textbf{Data Layer}\\
+  \footnotesize
+  \texttt{uir\_tuple}\\
+  \texttt{csr\_matrix}
+};
+
+% Khối Model Learning
+\node[box,text width=3.3cm,fill=mint] (learn) at (4.5,0) {
+  \textbf{Huấn luyện}\\
+  \footnotesize
+  SGD cập nhật $P, Q, b_u, b_i$\\
+  Early stopping qua RMSE
+};
+
+% Khối Model Inference
+\node[box,text width=3.3cm,fill=sky] (infer) at (9.4,0) {
+  \textbf{Dự đoán \& Gợi ý}\\
+  \footnotesize
+  \texttt{score()} qua BLAS\\
+  Top-$K$ qua \texttt{argpartition}
+};
+
+% Khối Downstream
+\node[box,text width=2.6cm,fill=mist] (down) at (13.8,0) {
+  \textbf{Tầng dịch vụ}\\
+  \footnotesize
+  Evaluation Layer\\
+  Service Layer
+};
+
+\draw[arr] (data) -- node[above,font=\tiny]{\texttt{train\_set}} (learn);
+\draw[arr] (learn) -- node[above,font=\tiny\bfseries,text=royal]{Đã huấn luyện} (infer);
+\draw[arr] (infer) -- node[above,font=\tiny]{\texttt{top-K}} (down);
+\end{tikzpicture}
+
+\vspace{2mm}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Nhiệm vụ huấn luyện}
+\footnotesize
+\begin{itemize}
+\item Học ma trận ẩn người dùng $P$ và phim $Q$ ($k$ chiều).
+\item Học vector độ lệch cá nhân hóa $b_u$ và độ hấp dẫn $b_i$.
+\item Tối thiểu hóa sai số với phạt điều chuẩn $L_2$.
+\item \textbf{Early stopping:} Tùy chọn theo dõi RMSE (trên validation hoặc train) để ngắt sớm.
+\end{itemize}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Nhiệm vụ phục vụ gợi ý}
+\footnotesize
+\begin{itemize}
+\item \textbf{Dự đoán tức thời:} Điểm $\hat{r}_{ui}$ trong $O(k)$ hoặc toàn bộ catalog $O(|I| k)$ qua BLAS.
+\item \textbf{Lọc phim đã xem:} Tùy chọn qua \texttt{csr\_matrix} (Service mặc định tắt; Evaluation tự lọc).
+\item \textbf{Xếp hạng Top-$K$:} \texttt{argpartition} tối ưu tuyến tính $O(|I|)$ phục vụ người dùng cuối qua Service.
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Class Diagram}
+\begin{columns}[c]
+\column{.42\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=5.8cm,keepaspectratio]{model_layer/architecture/figures/model-uml.png}
+
+\column{.55\textwidth}
+\begin{block}{Recommender (Abstract Base Class)}
+\footnotesize
+\begin{itemize}
+\item Quản lý vòng đời mô hình (\texttt{fit}, \texttt{is\_fitted}, \texttt{save}, \texttt{load}).
+\item Cung cấp các Template Method: \texttt{rate()}, \texttt{rank()}, \texttt{recommend()}.
+\item Ràng buộc lớp con phải triển khai: \texttt{score(u, i=None)}.
+\end{itemize}
+\end{block}
+
+\begin{block}{ANNMixin (Mixin Interface)}
+\footnotesize
+Tách rời khả năng trích xuất vector (\texttt{get\_user\_vectors}, \texttt{get\_item\_vectors}) phục vụ tìm kiếm gần đúng (Approximate Nearest Neighbor) với khoảng cách \texttt{MEASURE\_DOT}.
+\end{block}
+
+\begin{block}{MF (Matrix Factorization Concrete Class)}
+\footnotesize
+Hiện thực phân rã ma trận qua SGD, kế thừa toàn bộ khung nghiệp vụ từ \texttt{Recommender} và tích hợp \texttt{ANNMixin}.
+\end{block}
+\end{columns}
+\end{frame}

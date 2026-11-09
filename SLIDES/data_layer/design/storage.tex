@@ -1,0 +1,51 @@
+\begin{frame}{Hybrid Storage}
+\centering
+\begin{tikzpicture}[node distance=6mm,scale=0.9,transform shape]
+% Pillar 1
+\node[box,text width=3.4cm,fill=sky] (p1) at (0,0) {
+  \textbf{Bảng ánh xạ (Dict)}\\[1mm]
+  \footnotesize
+  \texttt{uid\_map}, \texttt{iid\_map}\\
+  \rule{3cm}{.4pt}\\
+  Ánh xạ Raw ID $\leftrightarrow$ Index\\
+  \textcolor{royal}{\textbf{Tra cứu $O(1)$}}
+};
+
+% Pillar 2
+\node[box,text width=3.8cm,fill=sky] (p2) at (5.2,0) {
+  \textbf{Mảng liền kề (NumPy 1D)}\\[1mm]
+  \footnotesize
+  \texttt{uir\_tuple} (32-bit)\\
+  \rule{3.4cm}{.4pt}\\
+  Duyệt tuần tự trong SGD\\
+  \textcolor{royal}{\textbf{Bộ nhớ cache CPU tối ưu}}
+};
+
+% Pillar 3
+\node[box,text width=3.6cm,fill=sky] (p3) at (10.4,0) {
+  \textbf{Nén thưa \& Lịch sử}\\[1mm]
+  \footnotesize
+  \texttt{csr\_matrix}, \texttt{user\_data}\\
+  \rule{3.2cm}{.4pt}\\
+  Lọc seen items \& mẫu âm\\
+  \textcolor{royal}{\textbf{Truy xuất tức thời}}
+};
+\end{tikzpicture}
+
+\vspace{3mm}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Tại sao không chỉ dùng CSR?}
+Thuật toán SGD của MF duyệt tuần tự qua $100.836$ tương tác mỗi epoch. Việc giải nén tọa độ hàng từ CSR tốn thêm chi phí giải mã con trỏ.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Tại sao không chỉ dùng UIR?}
+Nếu chỉ lưu danh sách UIR, thao tác kiểm tra các phim một người dùng đã xem trong \texttt{recommend()} sẽ phải quét tuyến tính toàn bộ $100.836$ phần tử.
+\end{block}
+\end{columns}
+
+\vspace{2mm}
+\centering
+\footnotesize
+\textbf{Đánh đổi:} Tốn thêm $\approx 2\text{ MB}$ RAM để cả hai pha \textbf{Huấn luyện SGD} và \textbf{Serving} đều đạt tốc độ tối ưu.
+\end{frame}

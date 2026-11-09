@@ -1,0 +1,43 @@
+\begin{frame}{Evaluation loop}
+\centering
+\begin{tikzpicture}[node distance=8mm]
+\node[box,text width=2.75cm] (fit) {1. Fit\\train set};
+\node[box,text width=2.75cm,right=of fit] (sets) {2. Tạo\\$C_u$ và $R_u$};
+\node[box,text width=2.75cm,right=of sets] (rank) {3. Rank\\candidate};
+\node[box,text width=2.75cm,below=of rank] (score) {4. Compute\\Recall, NDCG};
+\node[box,text width=2.75cm,left=of score] (save) {5. Lưu điểm\\từng user};
+\node[box,text width=2.75cm,left=of save] (avg) {6. Macro\\average};
+\draw[arr] (fit)--(sets)--(rank)--(score)--(save)--(avg);
+\end{tikzpicture}
+\medskip
+\[
+\text{result}=\frac{1}{|U_{eval}|}
+\sum_{u\in U_{eval}}\text{score}(u)
+\]
+\begin{block}{Macro-average}
+Mỗi user có trọng số như nhau; user không có positive test bị bỏ qua.
+\end{block}
+\end{frame}
+
+\begin{frame}{Metric strategy}
+\begin{columns}[c]
+\column{.48\textwidth}
+\begin{tikzpicture}
+\node[box,text width=3.2cm] (eval) at (0,0) {Evaluator\\
+\small gọi \texttt{metric.compute()}};
+\node[box,text width=2.7cm] (rec) at (-2,-2) {Recall\\\small đếm hit};
+\node[box,text width=2.7cm] (ndcg) at (2,-2) {NDCG\\\small chiết khấu vị trí};
+\draw[arr] (eval)--(rec);
+\draw[arr] (eval)--(ndcg);
+\end{tikzpicture}
+\column{.45\textwidth}
+\begin{block}{Cùng một contract}
+\texttt{compute(relevant, ranking)}
+\end{block}
+\begin{itemize}
+\item Đổi metric bằng cách truyền object khác.
+\item Không cần thêm \texttt{if/else} theo tên metric.
+\item Đây là Strategy: mỗi metric đóng gói một cách chấm.
+\end{itemize}
+\end{columns}
+\end{frame}

@@ -1,0 +1,52 @@
+\subsection{Tổng quan bộ dữ liệu MovieLens và định hướng khai thác}
+\subsubsection{Cấu trúc các tệp CSV trong bộ dữ liệu MovieLens}
+Hệ thống sử dụng bộ dữ liệu chuẩn MovieLens Latest Small (\texttt{ml-latest-small}) do nhóm nghiên cứu GroupLens (Đại học Minnesota) thu thập trong khoảng thời gian từ ngày 29/03/1996 đến ngày 24/09/2018. Toàn bộ dữ liệu gốc được lưu trữ trong thư mục \texttt{data/} dưới dạng 4 tệp văn bản theo định dạng {CSV}, mã hóa chuẩn {UTF-8}. Mỗi tệp đều có duy nhất một dòng tiêu đề ở đầu, các cột phân tách bằng dấu phẩy (\texttt{,}) và những trường chứa dấu phẩy bên trong (chẳng hạn tên phim) được đặt trong cặp dấu ngoặc kép (\texttt{"}).
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lrrlX}
+\toprule
+Tệp dữ liệu & Số dòng & Bản ghi & Cấu trúc cột (Schema) & Bản ghi mẫu thực tế\\
+\midrule
+\texttt{ratings.csv} & 100.837 & 100.836 & \texttt{userId,movieId,rating,timestamp} & \texttt{1,1,4.0,964982703}\\
+\texttt{movies.csv} & 9.743 & 9.742 & \texttt{movieId,title,genres} & \texttt{1,Toy Story (1995),Adventure|...}\\
+\texttt{tags.csv} & 3.684 & 3.683 & \texttt{userId,movieId,tag,timestamp} & \texttt{2,60756,funny,1445714994}\\
+\texttt{links.csv} & 9.743 & 9.742 & \texttt{movieId,imdbId,tmdbId} & \texttt{1,0114709,862}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Ý nghĩa và cách tổ chức dữ liệu trong từng tệp cụ thể như sau:
+\begin{enumerate}
+\item \textbf{Tệp đánh giá \texttt{ratings.csv}:} Chứa 100.836 lượt phản hồi tường minh của $610$ người dùng trên $9.724$ bộ phim (có $18$ bộ phim xuất hiện trong \texttt{movies.csv} chỉ có tag mà chưa có rating). Các dòng được sắp xếp tăng dần theo \texttt{userId}, sau đó theo \texttt{movieId}.
+\begin{itemize}
+\item \texttt{userId}: Mã định danh người dùng ẩn danh, là các số nguyên liên tục từ $1$ đến $610$. Mỗi người dùng trong tập dữ liệu đã đánh giá tối thiểu $20$ bộ phim và tối đa $2.698$ bộ phim.
+\item \texttt{movieId}: Mã định danh bộ phim trên hệ thống MovieLens. Điểm đặc biệt cần lưu ý là \texttt{movieId} \emph{không liên tục}: dù chỉ có $9.742$ bộ phim nhưng giá trị \texttt{movieId} trải rộng từ $1$ đến $193.609$ (ví dụ nhảy từ mã $193.587$ lên $193.609$).
+\item \texttt{rating}: Điểm đánh giá theo thang 5 sao với bước nhảy nửa sao: $r \in \{0{,}5;\ 1{,}0;\ 1{,}5;\ \dots;\ 5{,}0\}$.
+\item \texttt{timestamp}: Thời điểm người dùng đánh giá, tính bằng số giây kể từ 00:00:00 UTC ngày 01/01/1970 (chuẩn Unix Epoch).
+\end{itemize}
+\item \textbf{Tệp dữ liệu phim \texttt{movies.csv}:} Chứa thông tin mô tả của $9.742$ bộ phim. Cột \texttt{title} lưu tên phim kèm năm phát hành trong ngoặc đơn (ví dụ: \texttt{Toy Story (1995)}); cột \texttt{genres} lưu danh sách các thể loại phim nối với nhau bằng ký tự gạch đứng "\texttt{|}" (thuộc 19 thể loại như \texttt{Action}, \texttt{Adventure}, \texttt{Animation}, \texttt{Comedy}, \texttt{Drama}, \texttt{IMAX}, \texttt{Sci-Fi}... hoặc nhãn \texttt{(no genres listed)}).
+\item \textbf{Tệp nhãn tự do \texttt{tags.csv}:} Ghi lại $3.683$ lượt người dùng gắn \texttt{tag} (ví dụ \texttt{funny}, \texttt{Boxing story}, \texttt{Leonardo DiCaprio}) cho một bộ phim tại thời điểm \texttt{timestamp}. Mã \texttt{userId} và \texttt{movieId} đồng nhất hoàn toàn với \texttt{ratings.csv}.
+\item \textbf{Tệp liên kết ngoài \texttt{links.csv}:} Cung cấp mã định danh ánh xạ của từng bộ phim sang hai cơ sở dữ liệu điện ảnh trực tuyến là IMDb (\texttt{imdbId}) và The Movie Database (\texttt{tmdbId}).
+\end{enumerate}
+
+\subsubsection{Định hướng khai thác và chuẩn hóa dữ liệu trong hệ thống}
+Mục tiêu cốt lõi của dự án là xây dựng hệ thống gợi ý phim dựa trên mô hình Matrix Factorization -- MF và đánh giá chất lượng xếp hạng Top-$K$ bằng \texttt{Recall@K}, \texttt{NDCG@K}. Từ mục tiêu này, tầng Dữ liệu thiết lập chiến lược khai thác các tệp CSV như sau:
+
+\begin{itemize}
+\item \textbf{Sử dụng \texttt{ratings.csv} làm nguồn dữ liệu huấn luyện và đánh giá:}
+Mô hình MF học các vector đặc trưng ẩn của người dùng và bộ phim hoàn toàn từ lịch sử tương tác. Thông qua hàm \texttt{movielens.load\_feedback()} và lớp \texttt{Reader}, hệ thống đọc tệp \texttt{ratings.csv}, bỏ qua dòng tiêu đề đầu tiên (\texttt{skip\_line=1}) và trích xuất 3 cột đầu tiên theo định dạng chuẩn {UIR (\texttt{userId}, \texttt{movieId}, \texttt{rating})}. Cột \texttt{timestamp} được lược bỏ vì thuật toán MF cổ điển cùng phương pháp chia \texttt{StratifiedSplit} hiện tại không xét yếu tố chuỗi thời gian.
+\item \textbf{Sử dụng \texttt{movies.csv} làm từ điển hiển thị ở \emph{Serving Layer}:}
+Các thuật toán ở Model layer chỉ tính toán trên chỉ số nguyên và trả về danh sách \texttt{movieId} dạng chuỗi (như \texttt{"1"}, \texttt{"318"}). Để ứng dụng giao diện dòng lệnh \texttt{App} (\texttt{implement/serving/app.py}) hiển thị được tên phim trực quan cho người dùng cuối, hàm \texttt{movielens.load\_movies()} đọc \texttt{movies.csv} và chuyển thành một bảng băm (\texttt{dict}) có khóa là chuỗi \texttt{movieId}. Khi hiển thị kết quả, \texttt{App} chỉ cần tra cứu \texttt{item\_metadata[item\_id]["title"]} với độ phức tạp $O(1)$.
+\item \textbf{Lý do không đưa \texttt{tags.csv} và \texttt{links.csv} vào pipeline hiện tại:}
+Do mô hình MF thuần túy không sử dụng thông tin phụ dạng văn bản (\emph{side-information} như trong các hệ thống Content-based hay Tag-aware Recommender) và ứng dụng chạy độc lập trên terminal (không tải poster hay thông tin ngoài từ IMDb/TMDb), hai tệp này chưa cần nạp vào bộ nhớ. Tuy nhiên, việc tách biệt module \texttt{implement/datasets/movielens.py} giúp hệ thống có thể bổ sung các hàm \texttt{load\_tags()} hoặc \texttt{load\_links()} bất cứ lúc nào mà không làm thay đổi cấu trúc của \texttt{Reader} hay \texttt{Dataset}.
+\item \textbf{Giải quyết bài toán độ thưa và định danh ngắt quãng:}
+Trên $610$ người dùng và $9.724$ bộ phim có đánh giá trong \texttt{ratings.csv}, mật độ tương tác quan sát được chỉ đạt:
+\[
+\mathrm{Density} = \frac{100.836}{610 \times 9.724} \approx 1{,}70\% \implies \mathrm{Sparsity} = 1 - \mathrm{Density} \approx 98{,}30\%.
+\]
+Hơn nữa, mã \texttt{movieId} lớn nhất lên tới $193.609$. Nếu dùng trực tiếp \texttt{movieId} làm chỉ số cột của ma trận, hệ thống sẽ phải cấp phát tới $193.610$ cột, trong đó gần $95\%$ ($94{,}98\%$) số cột hoàn toàn không có dữ liệu đánh giá nào. Do đó, lớp \texttt{Dataset} chuẩn hóa toàn bộ \texttt{userId} và \texttt{movieId} gốc (dạng chuỗi) sang hệ chỉ số nguyên liên tục $0, 1, \dots, |U|-1$ và $0, 1, \dots, |I|-1$ qua \texttt{uid\_map}, \texttt{iid\_map} rồi lưu trữ gọn các tương tác khác không trong bộ ba mảng 1 chiều \texttt{uir\_tuple}; đồng thời hỗ trợ biểu diễn thưa \textbf{CSR (Compressed Sparse Row)} khởi tạo trễ khi cần truy xuất lịch sử theo hàng.
+\end{itemize}
+
+\input{data_layer/classes/reader}
+\input{data_layer/classes/dataset}
+\input{data_layer/classes/exceptions_utils}

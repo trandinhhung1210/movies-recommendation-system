@@ -1,0 +1,38 @@
+\subsection{Cơ sở dữ liệu và quy ước đánh giá Top-K}
+\subsubsection{Đặc điểm dữ liệu và mục tiêu đánh giá}
+Project sử dụng dữ liệu MovieLens do GroupLens cung cấp. Trong file \texttt{ratings.csv} đi kèm project có 100.836 rating, 610 user và 9.724 phim đã được rating. Số phim này khác 9.742 phim trong danh mục metadata vì không phải phim nào trong danh mục cũng có rating. Rating nằm trên thang 0,5 đến 5,0, với bước 0,5.
+
+Số rating mỗi user dao động từ 20 đến 2.698. Chỉ khoảng $1{,}70\%$ trong tổng số cặp user--phim có rating, tính trên các phim xuất hiện trong \texttt{ratings.csv}. Dataset vì vậy khá thưa: một interaction chưa quan sát được không đồng nghĩa user không thích phim đó. Các số liệu này được đếm trực tiếp trên bản dữ liệu của project; nguồn gốc dataset được mô tả trong \texttt{data/README.txt}.
+
+Mục tiêu đánh giá là: từ lịch sử train của một user đã biết, model có đưa được các phim relevant trong test vào top-K hay không, và các phim đó xuất hiện sớm đến mức nào? Recall trả lời câu hỏi về số item tìm lại được; NDCG bổ sung thông tin về vị trí. Stratified Split tạo điều kiện đánh giá bằng cách giữ lại một phần interaction của từng user cho test.
+
+\subsubsection{Quy ước về relevant set và candidate set}
+Gọi $I_{train}$ là tập item xuất hiện trong train, $S_u$ là tập item user $u$ đã có interaction trong train. Với ngưỡng $\tau=4{,}0$, relevant set và candidate set được định nghĩa:
+\[
+R_u=\{i\in I_{train}:(u,i,r)\in D_{test},\ r\geq\tau\},
+\qquad C_u=I_{train}\setminus S_u.
+\]
+Rating 4,0; 4,5 và 5,0 đều tạo một positive item. Đây là \emph{binary relevance}: relevant nhận gain 1, các item còn lại nhận gain 0. Ngưỡng 4,0 là quy ước của project để chọn những rating cao, không phải một ngưỡng tối ưu đã được chứng minh cho mọi dataset.
+
+Tất cả item user đã thấy trong train đều bị loại khỏi candidate set, kể cả item có rating thấp. Ví dụ, catalog train là $\{A,B,C,D,E,F\}$; user đã rating A=5 và B=2 trong train; test có C=5, D=4, E=1. Khi đó $S_u=\{A,B\}$, $C_u=\{C,D,E,F\}$ và $R_u=\{C,D\}$. Phim F chưa có rating test vẫn là candidate, nhưng không đóng góp positive gain khi chấm. Gain 0 ở đây chỉ có nghĩa không có bằng chứng positive theo protocol, không khẳng định user thực sự ghét phim đó.
+
+Do không có cặp user--item trùng giữa train/test và chỉ giữ item đã biết, $R_u\subseteq C_u$. Model chỉ nhận user và candidate set để xếp hạng; relevant set được evaluator dùng sau đó để chấm điểm.
+
+\input{evaluation_layer/classes/metrics/recall}
+\input{evaluation_layer/classes/metrics/ndcg}
+\input{evaluation_layer/classes/split/stratified_split}
+
+\subsection{Lớp điều phối BaseMethod và cấu trúc RankingMetric dùng chung}
+\subsubsection{Vai trò điều phối của BaseMethod và macro average}
+\texttt{BaseMethod} đảm nhiệm build Dataset và điều phối đánh giá; nó không chứa thuật toán học của MF. Bên trong \texttt{\_evaluate()}, lịch sử train được gom theo user để loại item đã thấy. Test được gom theo user để xác định $R_u$. User không có relevant item hợp lệ bị bỏ qua, vì Recall và NDCG đang dùng mẫu số chỉ xác định khi $|R_u|>0$.
+
+Gọi $U^*$ là tập user đủ điều kiện đánh giá. Điểm cuối cùng của mỗi metric là macro average:
+\[
+\overline{M}=\frac{1}{|U^*|}\sum_{u\in U^*}M(u).
+\]
+Cách này cho mỗi user cùng trọng số dù số rating khác nhau đáng kể. Nếu cộng toàn bộ hit rồi chia tổng số positive của mọi user, kết quả sẽ là một cách tổng hợp khác, trong đó user có nhiều positive ảnh hưởng nhiều hơn. Vì thế báo cáo cần nêu rõ đang dùng macro average và có bao nhiêu user được đánh giá.
+
+\subsubsection{Cấu trúc trừu tượng RankingMetric và đối tượng Result}
+\texttt{RankingMetric} quản lý những yêu cầu chung: K là số nguyên dương, relevant set không rỗng và ranking không chứa item trùng. Thuộc tính \texttt{name} tạo tên như \texttt{Recall@10}, giúp phân biệt cả loại metric lẫn cutoff. Evaluator không chấp nhận hai metric cùng tên để tránh ghi đè kết quả. Các lớp con dùng \texttt{\_prepare()} để chuẩn hóa input rồi chỉ triển khai phần công thức.
+
+\texttt{Result} lưu điểm trung bình theo tên metric và điểm riêng của từng user. \texttt{BaseMethod.diagnostics} lưu số user được đánh giá hoặc bị bỏ qua. Tuy nhiên, diagnostics được tính sau khi build test nên không đếm đầy đủ những interaction unknown đã bị lọc trước đó. Nếu không còn user đủ điều kiện, evaluator báo lỗi thay vì trả 0. Phiên bản hiện tại chỉ hỗ trợ train/test với dữ liệu UIR, lọc unknown và lấy trung bình theo user.

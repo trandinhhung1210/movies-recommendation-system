@@ -100,7 +100,17 @@ class MF(Recommender, ANNMixin):
           seed = None,
      ):
           super().__init__(name=name, trainable=trainable, verbose=verbose)
-
+          
+          # Kiểm tra tính hợp lệ của hyperparameter
+          if k <= 0:
+               raise ValueError(f"k = {k} không hợp lệ. Yêu cầu k > 0")
+          if max_iter <= 0:
+               raise ValueError(f"max_iter = {max_iter} không hợp lệ. Yêu cầu max_iter >= 1")
+          if learning_rate <= 0.0:
+               raise ValueError(f"learning_rate = {learning_rate} không hợp lệ. Yêu cầu learning_rate > 0")
+          if lambda_reg < 0.0:
+               raise ValueError(f"lambda_reg = {lambda_reg} không hợp lệ. Yêu cầu lambda_reg >= 0")
+          
           #Hyperparameters
           self.k = k               
           self.max_iter = max_iter
@@ -203,11 +213,12 @@ class MF(Recommender, ANNMixin):
                Với mỗi rating (u, i, r_ui) trong tập train:
                     1. Tính điểm dự đoán: r̂_ui = μ + b_u + b_i + p_u · q_i
                     2. Tính sai số: e_ui  = r_ui - r̂_ui
-                    3. Cập nhật bias:
-                         b_u ← b_u + γ(e_ui - λ·b_u)b_i ← b_i + γ(e_ui - λ·b_i) 
+                    3. Cập nhật vector bias (use_bias = True):
+                         b_u ← b_u + γ · e_ui - (γ · λ) · b_u
+                         b_i ← b_i + γ · e_ui - (γ · λ) · b_i
                     4. Cập nhật latent factors
-                         p_u ← p_u + γ(e_ui·q_i - λ·p_u)  [Lưu q_i cũ]
-                         q_i ← q_i + γ(e_ui·p_u - λ·q_i)  [Lưu p_u cũ]
+                         p_u ← (1 - γ · λ) · p_u + (γ · e_ui) · q_i
+                         q_i ← (1 - γ · λ) · q_i + (γ · e_ui) · p_u_cũ
           
           Parameters
           ----------
@@ -241,41 +252,45 @@ class MF(Recommender, ANNMixin):
                # Xáo trộn thứ tự xem rating trong mỗi epoch (SGD cần ngẫu nhiên)
                
                perm = rng.permutation(len(ratings))
+               u_epoch = u_indices[perm].tolist()
+               i_epoch = i_indices[perm].tolist()
+               r_epoch = ratings[perm].tolist()
 
-               #====================================
-               # Lặp SGD qua từng rating
-               # Cập nhật trọng số cho 1 mẫu (user, item, rating) mỗi lần
-               #====================================
-               for idx in perm:
-                    u = int(u_indices[idx]) # user idx
-                    i = int(i_indices[idx]) # item idx
-                    r = float(ratings[idx]) # rating thực tế r_ui
+               decay = 1.0 - lr * reg
+               lr_reg = lr * reg
 
-                    # Tính điểm dự đoán 
-                    # r̂_ui = μ + b_u + b_i + p_u^T · q_i
-                    r_hat = mu
-                    if self.use_bias:
-                         r_hat += bu[u] + bi[i]
-                    r_hat += np.dot(P[u], Q[i]) #tích vô hướng p_u . q_i
+               # SGD
+               if self.use_bias:
+                    for u, i, r in zip(u_epoch, i_epoch, r_epoch):
+                         pu = P[u]
+                         qi = Q[i]
+                         bu_u = bu[u]
+                         bi_i = bi[i]
 
-                    # Tính sai số e_ui
-                    e = r - r_hat
+                         r_hat = mu + bu_u + bi_i + pu.dot(qi)
+                         e = r - r_hat
 
-                    # Cập nhật bias 
-                    if self.use_bias:
-                         # b_u ← b_u + γ · (e_ui - λ · b_u)
-                         bu[u] += lr * (e - reg * bu[u])
-                         # b_i ← b_i + γ · (e_ui - λ · b_i)
-                         bi[i] += lr * (e - reg * bi[i])
+                         # Cập nhật bias
+                         bu[u] += lr * e - lr_reg * bu_u
+                         bi[i] += lr * e - lr_reg * bi_i
 
-                    # Cập nhật latent factors
-                    # Phải lưu p_u cũ trước khi update để tính q_i mới
-                    pu_old = P[u].copy()
+                         # Cập nhật latent vectors
+                         lr_e = lr * e
+                         new_pu = decay * pu + lr_e * qi
+                         Q[i] = decay * qi + lr_e * pu
+                         P[u] = new_pu
 
-                    # p_u ← p_u + γ · (e_ui · q_i - λ · p_u)
-                    P[u] += lr * (e * Q[i] - reg * P[u])
-                    # q_i ← q_i + γ · (e_ui · p_u_cũ - λ · q_i)
-                    Q[i] += lr * (e * pu_old - reg * Q[i])
+               else:
+                    for u, i, r in zip(u_epoch, i_epoch, r_epoch):
+                         pu = P[u]
+                         qi = Q[i]
+                         r_hat = mu + pu.dot(qi)
+                         e = r - r_hat
+
+                         lr_e = lr * e
+                         new_pu = decay * pu + lr_e * qi
+                         Q[i] = decay * qi + lr_e * pu
+                         P[u] = new_pu
 
                #====================================
                # Log tiến độ sau mỗi epoch
@@ -364,7 +379,8 @@ class MF(Recommender, ANNMixin):
           ScoreException
                Khi item_idx được chỉ định nhưng không có trong tập train
           """
-
+          self._check_is_fitted()
+          
           # Nếu item_idx xác định: tính điểm 1 cặp cụ thể
           if item_idx is not None:
                if not self.knows_item(item_idx):

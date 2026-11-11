@@ -1,0 +1,145 @@
+\section{Thiết kế lớp}
+\subsection{Các nguyên tắc OOP được áp dụng}
+
+\paragraph{1. Tính Trừu tượng (Abstraction)}
+Tính trừu tượng được thể hiện qua việc ẩn đi các công thức toán học, chỉ thể hiện giao diện cấp cao cho các tầng khác:
+\begin{itemize}
+    \item \textbf{Ẩn chi tiết thuật toán:} Các tầng phía trên như thực nghiệm (\texttt{Experiment}) hay dịch vụ (\texttt{Serving}) chỉ cần tương tác thông qua các phương thức chuẩn hóa như \texttt{fit()}, \texttt{recommend()}, \texttt{rate()}, \texttt{rank()} mà không cần quan tâm bên dưới mô hình đang dùng các thuật toán như FM, kNN.
+    \item \textbf{Phương thức trừu tượng hóa (Abstract Methods):} Lớp cha \texttt{Recommender} đóng vai trò như một bộ khung trừu tượng; phương thức \texttt{score()} chỉ trả về \texttt{NotImplementedError} để buộc tất cả các lớp con phải tự triển khai logic tính điểm tương quan theo thuật toán riêng.
+    \item \textbf{Trừu tượng hóa không gian vector (\texttt{ANNMixin}):} Giao diện \texttt{ANNMixin} tách biệt khả năng trích xuất vector đặc trưng (\texttt{get\_user\_vectors}, \texttt{get\_item\_vectors}) ra khỏi thuật toán gợi ý, cho phép hệ thống dễ dàng kết nối với các công cụ tìm kiếm vector khác trong tương lai.
+\end{itemize}
+\paragraph{2. Tính Đóng gói (Encapsulation)}
+Tính đóng gói đảm bảo toàn vẹn dữ liệu nội bộ và bảo vệ trạng thái của mô hình trước các truy cập trái phép:
+\begin{itemize}
+    \item \textbf{Thuộc tính ẩn danh và bảo vệ quyền truy cập:} 
+    \begin{itemize}
+        \item Các danh sách định danh nội bộ \texttt{\_\_user\_ids} và \texttt{\_\_item\_ids} sử dụng cơ chế định danh riêng tư để ngăn chặn việc chỉnh sửa trực tiếp từ bên ngoài.
+        \item Cung cấp các thuộc tính chỉ đọc thông qua decorator \texttt{@property} (\texttt{total\_users}, \texttt{total\_items}, \texttt{user\_ids}, \texttt{item\_ids}), kết hợp kỹ thuật lazy initialization để chỉ khởi tạo danh sách khi thực sự có lời gọi và lưu trữ trong bộ nhớ đệm.
+    \end{itemize}
+    \item \textbf{Kiểm soát trạng thái vòng đời:} Phương thức nội bộ \texttt{\#\_check\_is\_fitted()} đóng gói logic kiểm tra trạng thái huấn luyện. Mọi thao tác dự đoán (\texttt{score}, \texttt{rate}, \texttt{rank}, \texttt{recommend}) đều phải vượt qua việc kiểm tra này, nếu trạng thái \texttt{is\_fitted = False} hệ thống sẽ ngay lập tức trả về \texttt{RuntimeError}.
+    \item \textbf{Đóng gói thuật toán huấn luyện:} Thuật toán phân rã SGD phức tạp được đóng gói hoàn toàn trong phương thức riêng \texttt{\#\_fit\_sgd()} và \texttt{\#\_compute\_rmse()}, người dùng bên ngoài chỉ cần tiếp cận thông qua phương thức chung duy nhất là \texttt{fit()}.
+    \item \textbf{Kiểm soát dữ liệu đầu vào:} Hàm khởi tạo \texttt{\_\_init\_\_} của \texttt{MF} kiểm soát chặt chẽ giá trị của các siêu tham số ($k > 0$, $\gamma > 0$, $\lambda \ge 0$, $\text{max\_iter} \ge 1$), từ chối tạo đối tượng lỗi bằng \texttt{ValueError}.
+\end{itemize}
+\paragraph{3. Tính Kế thừa (Inheritance)}
+Hệ thống tận dụng cơ chế kế thừa để tái sử dụng mã nguồn và mở rộng tính năng một cách linh hoạt:
+\begin{itemize}
+    \item \textbf{Kế thừa hành vi chung từ lớp cơ sở:} Lớp \texttt{MF} kế thừa trực tiếp từ \texttt{Recommender}, nhận sẵn toàn bộ logic ánh xạ chỉ số, cơ chế giới hạn miền giá trị, thuật toán phân vùng xếp hạng Top-K (\texttt{rank}), cũng như quy trình tuần tự hóa tệp tin (\texttt{save}, \texttt{load}) mà không cần phải viết lại mã nguồn, tuân thủ nguyên lý \textit{DRY} (Don't Repeat Yourself).
+    \item \textbf{Tái sử dụng bước khởi tạo chung:} Trong phương thức \texttt{MF.fit()}, lời gọi \texttt{super().fit(train\_set, val\_set)} đảm bảo toàn bộ quy trình thiết lập siêu dữ liệu của lớp cha được thực thi hoàn tất trước khi kích hoạt thuật toán SGD riêng của lớp con.
+    \item \textbf{Kỹ thuật Đa kế thừa (Multiple Inheritance) qua Mixin Pattern:} 
+    \begin{equation*}
+        \texttt{class MF(Recommender, ANNMixin):}
+    \end{equation*}
+    Thay vì nhồi nhét các phương thức vector vào lớp cha \texttt{Recommender} (gây phình to giao diện cho các mô hình không dùng vector như KNN), hệ thống sử dụng \texttt{ANNMixin} như một thành phần bổ sung độc lập. Điều này tuân thủ nguyên lý \textit{Phân tách giao diện} (Interface Segregation Principle - ISP) trong chuẩn thiết kế SOLID~\cite{martin2002agile}.
+\end{itemize}
+\paragraph{4. Tính Đa hình (Polymorphism)}
+Tính đa hình cho phép hệ thống gọi cùng một thông điệp nhưng hành vi cụ thể sẽ được quyết định linh hoạt tại thời điểm thực thi:
+\begin{itemize}
+    \item \textbf{Ghi đè phương thức (\textit{Method Overriding}):} Lớp \texttt{MF} ghi đè phương thức trừu tượng \texttt{score()} của lớp cha bằng công thức giải tích phân rã ma trận có độ lệch ($\hat{r}_{ui} = \mu + b_u + b_i + p_u^T q_i$). 
+    \item \textbf{Template Method Pattern}~\cite{gamma1994design}:
+    Phương thức \texttt{rank()} và \texttt{recommend()} được cài đặt sẵn ở lớp cha \texttt{Recommender} và gọi đến \texttt{self.score()}. Khi đối tượng thực thi tại thời điểm chạy là một thể hiện của lớp \texttt{MF}, Python tự động điều hướng lời gọi đến \texttt{MF.score()} mà không cần bất kỳ cấu trúc điều kiện rẽ nhánh (\texttt{if-else}) nào để kiểm tra loại mô hình.
+    \item \textbf{Đa hình theo ngữ cảnh gọi tham số:} Phương thức \texttt{MF.score(user\_idx, item\_idx)} hỗ trợ đa hình linh hoạt:
+    \begin{itemize}
+        \item Khi truyền đầy đủ \texttt{item\_idx}: Trả về một giá trị số thực đại diện cho điểm số của một cặp cụ thể (phục vụ đánh giá lỗi RMSE trong \texttt{rate()}).
+        \item Khi \texttt{item\_idx = None}: Trả về một mảng vector chứa điểm số với toàn bộ danh mục sản phẩm (phục vụ xếp hạng hàng loạt trong \texttt{rank()}).
+    \end{itemize}
+    \item \textbf{Đa hình chuỗi phương thức:} Phương thức \texttt{fit()} của mọi mô hình đều trả về đối tượng \texttt{self}, cho phép tạo chuỗi gọi lệnh đồng nhất trên mọi thuật toán: \texttt{model.fit(train\_set).recommend(user\_id)}.
+\end{itemize}
+
+\paragraph{5. Áp dụng các nguyên tắc thiết kế SOLID}
+Bên cạnh 4 trụ cột OOP, tầng Mô hình được thiết kế định hướng theo bộ nguyên tắc SOLID~\cite{martin2002agile} nhằm đảm bảo tính linh hoạt, dễ bảo trì và dễ kiểm thử:
+
+\begin{itemize}
+    \item \textbf{Single Responsibility Principle - SRP (Nguyên tắc Đơn trách nhiệm):} 
+    Mỗi lớp trong tầng chỉ phụ trách 1 nhiệm vụ duy nhất:
+    \begin{itemize}
+        \item \texttt{Recommender}: Chuyên biệt quản lý vòng đời huấn luyện, cấu trúc siêu dữ liệu, bảng ánh xạ người dùng/sản phẩm và quy trình xếp hạng chung. 
+        \item \texttt{MF}: Chuyên biệt hiện thực hóa thuật toán phân rã ma trận ẩn và tối ưu hóa hàm mất mát thông qua thuật toán SGD.
+        \item \texttt{ScoreException}: Đóng gói riêng biệt lỗi phát sinh do người dùng hoặc sản phẩm chưa từng xuất hiện (Cold-Start), tách rời logic xử lý ngoại lệ khỏi các lỗi phần cứng hoặc dữ liệu hệ thống.
+    \end{itemize}
+
+    \item \textbf{Open/Closed Principle - OCP (Nguyên tắc Đóng/Mở):} 
+    Kiến trúc cho phép \textit{"Mở cho việc mở rộng nhưng Đóng cho việc sửa đổi"}:
+    \begin{itemize}
+        \item \textit{Đóng:} Toàn bộ mã nguồn cốt lõi trong \texttt{Recommender} phục vụ tính điểm đã giới hạn (\texttt{rate}), xếp hạng hàng loạt (\texttt{rank}), gợi ý khử trùng lặp (\texttt{recommend}) và tuần tự hóa tệp (\texttt{save}/\texttt{load}) đã được đóng gói hoàn chỉnh và không cần chỉnh sửa khi bổ sung thuật toán mới.
+        \item \textit{Mở:} Khi nhóm muốn phát triển thêm các mô hình gợi ý khác (như KNN, SVD, BPR), chúng em chỉ cần tạo lớp mới kế thừa \texttt{Recommender} và ghi đè phương thức \texttt{score()} mà không làm ảnh hưởng đến code đã chạy ổn định trước đó.
+    \end{itemize}
+
+    \item \textbf{Liskov Substitution Principle - LSP (Nguyên tắc Thay thế Liskov):} 
+    Lớp con \texttt{MF} có thể thay thế hoàn toàn cho lớp cha \texttt{Recommender} tại mọi vị trí trong chương trình mà không làm phá vỡ tính đúng đắn của hệ thống:
+    \begin{itemize}
+        \item \texttt{MF} tuân thủ khuôn mẫu của lớp cha: không trả về ngoại lệ ngoài quy định, kế thừa cơ chế kiểm soát trạng thái (\texttt{\_check\_is\_fitted}), và trả về kiểu dữ liệu hoàn toàn tương thích.
+        \item Tầng đánh giá (\texttt{ranking\_eval}) hay tầng dịch vụ có thể nhận bất kỳ thể hiện nào kế thừa từ \texttt{Recommender} mà không cần quan tâm đến kiểu thực sự của đối tượng.
+    \end{itemize}
+
+    \item \textbf{Interface Segregation Principle - ISP (Nguyên tắc phân tách giao diện):} 
+    Người dùng không bị ép buộc phải phụ thuộc vào các giao diện mà họ không sử dụng. Nguyên tắc này được thể hiện qua việc tách biệt \texttt{ANNMixin}:
+    \begin{itemize}
+        \item Không phải mọi thuật toán gợi ý đều học ra các vector tiềm ẩn (ví dụ: mô hình KNN thuần túy dựa trên item hay mô hình dựa trên độ phổ biến không có latent vectors).
+        \item Việc tách các phương thức trích xuất vector (\texttt{get\_user\_vectors}, \texttt{get\_item\_vectors}, \texttt{get\_vector\_measure}) ra lớp \texttt{ANNMixin} độc lập giúp lớp cha \texttt{Recommender} luôn tinh gọn. Chỉ những mô hình dựa trên không gian vector ẩn như \texttt{MF} mới kết hợp giao diện này thông qua đa kế thừa.
+    \end{itemize}
+
+    \item \textbf{Dependency Inversion Principle - DIP (Nguyên tắc đảo ngược phụ thuộc):} 
+    Các module cấp cao không phụ thuộc trực tiếp vào các module cấp thấp; cả hai đều phụ thuộc vào sự trừu tượng:
+    \begin{itemize}
+        \item Tầng dịch vụ ứng dụng (\texttt{Serving/App}) và tầng thực nghiệm (\texttt{Experiment}) không phụ thuộc trực tiếp vào lớp chi tiết \texttt{MF}. Thay vào đó, chúng phụ thuộc vào lớp trừu tượng \texttt{Recommender}.
+        \item Nhờ việc đảo ngược phụ thuộc qua trừu tượng hóa, hệ thống cho phép hoán đổi hoặc plug-and-play các mô hình gợi ý khác nhau vào hệ thống một cách linh hoạt mà không cần biên dịch hay tái cấu trúc các tầng dịch vụ bên ngoài.
+    \end{itemize}
+\end{itemize}
+
+
+\subsection{Lựa chọn thiết kế và đánh đổi}
+
+\paragraph{1. Template Method Pattern}
+\begin{itemize}
+    \item \textbf{Vị trí áp dụng:} Lớp trừu tượng \texttt{Recommender} đóng vai trò lớp khung, cài đặt sẵn toàn bộ giao diện của các phương thức cấp cao: \texttt{rate()}, \texttt{rank()} và \texttt{recommend()}. Phương thức cốt lõi \texttt{score()} được định nghĩa trừu tượng để lớp con như \texttt{MF} tự do cài đặt.
+    \item \textbf{Lợi ích:}
+    \begin{itemize}
+        \item \textit{Bảo đảm tính bất biến của quy trình:} Bộ khung gợi ý (kiểm tra trạng thái huấn luyện $\rightarrow$ tính điểm tương đồng $\rightarrow$ lọc sản phẩm đã xem bằng ma trận thưa $\rightarrow$ xếp hạng Top-K $\rightarrow$ ánh xạ định danh gốc) được cố định chặt chẽ, không cho phép lớp con làm sai lệch logic vận hành chung.
+        \item \textit{Tránh trùng lặp mã nguồn:} Logic như phân vùng mảng tối ưu $O(N + K \log K)$ trong \texttt{rank()} hay giới hạn điểm trong \texttt{rate()} chỉ cần viết và kiểm thử duy nhất một lần tại lớp cha.
+    \end{itemize}
+    \item \textbf{Đánh đổi:}
+    \begin{itemize}
+        \item \textit{Phụ thuộc kế thừa chặt chẽ:} Lớp con bị ràng buộc chặt vào cấu trúc của lớp cha. Nếu một thuật toán gợi ý tương lai có luồng phục vụ hoàn toàn khác biệt, việc kế thừa khung này có thể tạo ra các phương thức không thực sự phù hợp.
+        \item \textit{Rủi ro từ lớp cơ sở:} Mọi sự thay đổi về hành vi bên trong các hàm mẫu của \texttt{Recommender} sẽ lập tức tác động và có thể gây lỗi tiềm ẩn trên toàn bộ các lớp con.
+    \end{itemize}
+\end{itemize}
+\paragraph{2. Mixin Pattern}
+\begin{itemize}
+    \item \textbf{Vị trí áp dụng:} Lớp giao diện \texttt{ANNMixin} được tách biệt độc lập để cung cấp các phương thức trích xuất vector (\texttt{get\_vector\_measure}, \texttt{get\_user\_vectors}, \texttt{get\_item\_vectors}). Lớp \texttt{MF} sử dụng đa kế thừa: \texttt{class MF(Recommender, ANNMixin)}.
+    \item \textbf{Lợi ích:}
+    \begin{itemize}
+        \item \textit{Tuân thủ nguyên tắc Phân tách Giao diện (ISP):} Các thuật toán không sử dụng vector ẩn (như mô hình gợi ý dựa trên quy tắc phổ biến hay KNN truyền thống) không phải kế thừa các hàm vector không cần thiết.
+        \item \textit{Kết hợp linh hoạt các tính năng:} Bất kỳ mô hình nào có biểu diễn vector trong tương lai chỉ cần kết hợp lớp này vào là tương thích với các bộ tìm kiếm vector láng giềng gần đúng (ANN Search).
+    \end{itemize}
+    \item \textbf{Đánh đổi:}
+    \begin{itemize}
+        \item \textit{Độ phức tạp của Đa kế thừa:} Đòi hỏi phải kiểm soát chặt chẽ thứ tự giải quyết phương thức để tránh xung đột tên gọi.
+        \item \textit{Cần cơ chế kiểm tra tại thời điểm chạy:} Vì Mixin không phải là một kiểu dữ liệu cha duy nhất, các hàm kiểm tra như \texttt{is\_ann\_supported(model)} phải dùng \texttt{getattr(model, "\_ann\_supported", False)} để nhận diện đối tượng.
+    \end{itemize}
+\end{itemize}
+\paragraph{3. Static Factory Method Pattern}
+\begin{itemize}
+    \item \textbf{Vị trí áp dụng:} Phương thức tĩnh \texttt{Recommender.load(model\_path, trainable=False)} dùng để nạp mô hình từ tệp tin lưu trữ (\texttt{.pkl}).
+    \item \textbf{Lợi ích:}
+    \begin{itemize}
+        \item \textit{Tách biệt việc giải tuần tự hóa khỏi hàm khởi tạo:} Thay vì ép hàm \texttt{\_\_init\_\_} phải xử lý cả hai trường hợp (tạo mô hình mới và tải mô hình cũ), phương thức tĩnh giúp định nghĩa một điểm truy cập tường minh, có tên gọi rõ nghĩa phục vụ riêng cho việc phục hồi trạng thái đối tượng.
+        \item \textit{Xử lý nguồn dữ liệu:} Phương thức tự động nhận diện nếu đường dẫn là thư mục thì sẽ quét và chọn tệp lưu trữ phiên bản mới nhất theo dấu thời gian (\textit{timestamp}).
+    \end{itemize}
+    \item \textbf{Đánh đổi:}
+    \begin{itemize}
+        \item \textit{Phụ thuộc định dạng nhị phân:} Cơ chế nạp đối tượng dựa vào thư viện \texttt{pickle} của Python, dẫn đến rủi ro không tương thích phiên bản lớp nếu cấu trúc mã nguồn bị thay đổi sau khi tệp tin đã được lưu xuống đĩa.
+    \end{itemize}
+\end{itemize}
+\paragraph{4. Lazy Initialization Pattern}
+\begin{itemize}
+    \item \textbf{Vị trí áp dụng:} Các thuộc tính \texttt{user\_ids} và \texttt{item\_ids} trong \texttt{Recommender} được cấu hình dưới dạng \texttt{@property} kết hợp với các biến riêng tư \texttt{\_\_user\_ids} và \texttt{\_\_item\_ids}.
+    \item \textbf{Lợi ích:}
+    \begin{itemize}
+        \item \textit{Tối ưu hóa bộ nhớ và thời gian tính toán:} Danh sách định danh gốc dạng chuỗi chỉ được chuyển đổi từ bảng ánh xạ (\texttt{uid\_map.keys()}) và nạp vào bộ nhớ đệm khi người dùng thực sự có yêu cầu truy vấn, tránh lãng phí tài nguyên khi mô hình chỉ thực hiện tác vụ huấn luyện hoặc tính điểm số.
+    \end{itemize}
+    \item \textbf{Đánh đổi:}
+    \begin{itemize}
+        \item \textit{Chi phí trễ ở lần gọi đầu tiên:} Lần truy cập đầu tiên sẽ tốn thời gian khởi tạo danh sách trước khi được lưu vào biến nội bộ.
+        \item \textit{Cần cơ chế xóa bộ đệm:} Khi mô hình được huấn luyện lại (\texttt{re-fit}), hàm \texttt{fit()} bắt buộc phải gán lại \texttt{\_\_user\_ids = None} để xóa dữ liệu cũ, nếu bất cẩn bỏ quên bước này sẽ dẫn đến sai lệch trạng thái dữ liệu.
+    \end{itemize}
+\end{itemize}

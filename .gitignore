@@ -23,3 +23,5 @@ ENV/
 # LaTeX intermediate files
 main.*
 !main.tex
+# Log files
+*.log

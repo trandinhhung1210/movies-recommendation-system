@@ -1,0 +1,65 @@
+\begin{frame}{Tối ưu hóa: Vector hóa \& Top-$K$ Argpartition}
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{Vectorized Scoring: $Q \cdot \mathbf{p}_u$}
+\footnotesize
+Khi tính điểm toàn bộ catalog $N = 9.724$ phim:
+\[
+\mathbf{s}_u = \mu\,\mathbf{1} + \mathbf{b}_I + b_u + Q \cdot \mathbf{p}_u
+\]
+\begin{center}
+\begin{tikzpicture}[
+  mat/.style={draw=royal,thick,rounded corners=1.5mm,align=center,font=\footnotesize},
+  op/.style={font=\large\bfseries,text=royal}
+]
+\node[mat,fill=sky,minimum width=1.5cm,minimum height=1.9cm] (Q) {
+  \textbf{$Q$}\\[1.5mm]
+  \scriptsize $N \times k$
+};
+\node[op,right=3mm of Q] (times) {$\times$};
+\node[mat,fill=mint,minimum width=1.3cm,minimum height=1.9cm,right=3mm of times] (p) {
+  \textbf{$\mathbf{p}_u$}\\[1.5mm]
+  \scriptsize $k \times 1$
+};
+\node[op,right=3mm of p] (equals) {$=$};
+\node[mat,fill=amber!25,minimum width=1.3cm,minimum height=1.9cm,right=3mm of equals] (s) {
+  \textbf{$\mathbf{s}_u$}\\[1.5mm]
+  \scriptsize $N \times 1$
+};
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+\item \textbf{Vòng lặp Python thuần:} Lặp $N$ lần dot-product ($> 50\text{ ms}$).
+\item \textbf{BLAS Level 2 GEMV:} Tận dụng đa luồng C-level, một lệnh ma trận-vector ($< 1\text{ ms}$).
+\item \textbf{Tăng tốc $> 50$ lần:} Độ trễ cực thấp khi phục vụ.
+\end{itemize}
+\end{block}
+
+\column{.49\textwidth}
+\begin{block}{Top-$K$ qua \texttt{np.argpartition}}
+\footnotesize
+Thay vì sắp xếp toàn bộ $N = 9.724$ phim:
+\begin{center}
+\begin{tikzpicture}[node distance=8mm,scale=0.85,transform shape]
+% Full sort
+\node[box,text width=5.2cm,fill=peach] (s1) {
+  \textbf{Full Sort (\texttt{np.argsort}):}\\
+  $O(N \log N)$ thao tác\\
+  (\textit{Evaluation dùng khi $k = -1$})
+};
+% Argpartition
+\node[box,text width=5.2cm,fill=mint,below=8mm of s1] (s2) {
+  \textbf{\texttt{np.argpartition} + Top-$K$ Sort:}\\
+  $O(N + K \log K)$ thao tác\\
+  \textcolor{positive}{\textbf{Tối ưu tuyến tính $O(N)$ trong Service}}
+};
+\draw[arr] (s1) -- (s2);
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+\item Phân vùng $K$ phần tử lớn nhất ra cuối mảng trong $O(N)$.
+\item Chỉ sắp xếp đúng $K$ phần tử được chọn trong $O(K \log K)$ ($K=10 \ll N$).
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}

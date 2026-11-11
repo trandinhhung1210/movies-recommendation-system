@@ -1,5 +1,13 @@
 """Hệ thống gợi ý items theo user."""
 
+import sys
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 from implement.models import MF
 from implement.eval_methods import StratifiedSplit
 from implement.metrics import Recall, NDCG

@@ -1,0 +1,12 @@
+ratings: 100836
+users: 610
+rated movies: 9724
+ratings per user min: 20
+ratings per user max: 2698
+density: 0.016999683055613623
+train: 80896
+test before filtering: 19940
+test after filtering: 19138
+filtered interactions: 802
+train items: 8983
+users with known positive test: 595

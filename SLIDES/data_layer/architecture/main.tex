@@ -1,0 +1,22 @@
+\section{Data Layer}
+
+\begin{frame}{Data Layer}
+\centering
+\includegraphics[width=0.95\linewidth,height=4.8cm,keepaspectratio]{data_layer/architecture/figures/bridge-role.png}
+
+\vspace{2mm}
+\begin{block}{Nhiệm vụ cốt lõi của Data Layer}
+Chuyển đổi tệp văn bản CSV thô thành cấu trúc ma trận số học tối ưu trong bộ nhớ, phục vụ đồng bộ cho cả quá trình huấn luyện, đánh giá và phục vụ gợi ý.
+\end{block}
+\end{frame}
+
+\begin{frame}{Class relationship}
+\centering
+\includegraphics[width=1\linewidth,height=4.2cm,keepaspectratio]{data_layer/architecture/figures/packages-uml.png}
+
+\vspace{3mm}
+\begin{block}{Phân định trách nhiệm}
+\small
+\textbf{Reader:} Đọc \& lọc tệp CSV \quad$\bullet$\quad \textbf{Dataset:} Cấu trúc hóa bộ nhớ \quad$\bullet$\quad \textbf{Utils:} Tiện ích dùng chung
+\end{block}
+\end{frame}

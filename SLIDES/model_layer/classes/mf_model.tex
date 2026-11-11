@@ -1,0 +1,70 @@
+\begin{frame}{Matrix Factorization: Mô hình hóa với Bias}
+\vspace{-2mm}
+{\large
+\[
+\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u^T \mathbf{q}_i
+\]
+}
+\vspace{-2mm}
+\centering
+\begin{tikzpicture}[scale=0.86,transform shape]
+% Khối 1: mu
+\node[box,text width=2.8cm,fill=sky] (c1) at (0,0) {
+  \textbf{$\mu$ (Toàn cục)}\\
+  \scriptsize
+  Điểm TB hệ thống ($\approx 3.50$)
+};
+
+% Khối 2: bu
+\node[box,text width=3.1cm,fill=sky] (c2) at (3.8,0) {
+  \textbf{$b_u$ (User Bias)}\\
+  \scriptsize
+  Dễ tính ($+0.3$) hay\\
+  khắt khe ($-0.4$)
+};
+
+% Khối 3: bi
+\node[box,text width=3.1cm,fill=sky] (c3) at (7.7,0) {
+  \textbf{$b_i$ (Item Bias)}\\
+  \scriptsize
+  Bom tấn ($+0.7$) hay\\
+  phim dở ($-0.6$)
+};
+
+% Khối 4: p.q
+\node[box,text width=3.3cm,fill=mint] (c4) at (11.8,0) {
+  \textbf{$\mathbf{p}_u^T \mathbf{q}_i$ (Tương tác)}\\
+  \scriptsize
+  Tương thích sở thích\\
+  không gian ẩn $k = 10$
+};
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Cơ chế tính điểm linh hoạt}
+\footnotesize
+\textbf{Chế độ đầy đủ ($use\_bias=True$):}
+\[
+\hat{r}_{ui} = \underbrace{3.50}_{\mu} + \underbrace{0.20}_{b_u} + \underbrace{0.60}_{b_i} + \underbrace{0.45}_{\mathbf{p}_u^T \mathbf{q}_i} = \mathbf{4.75}
+\]
+\textbf{Chế độ tích vô hướng ($use\_bias=False$):}
+\begin{itemize}
+\item Tự gán $\mu = 0$ và triệt tiêu bias: $\hat{r}_{ui} = \mathbf{p}_u^T \mathbf{q}_i$.
+\item Phù hợp kịch bản Pure Dot-Product / MIPS.
+\end{itemize}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Khởi tạo \& Cấu hình tham số}
+\footnotesize
+\begin{itemize}
+\item \textbf{Khởi tạo ngẫu nhiên ($P, Q \sim \mathcal{N}(0, 0.01^2)$)}: Tránh bão hòa mất mát; biases $b_u, b_i = 0$.
+\item \textbf{Cơ chế Warm-Start (\texttt{init\_params})}: Nạp $\{U, V, Bu, Bi\}$ từ ngoài; \texttt{\_init()} không ghi đè pre-trained.
+\item \textbf{Cờ \texttt{trainable=False}}: Bỏ qua SGD khi nạp mô hình.
+\item \textbf{Định dạng \texttt{float32}}: Tiết kiệm 50\% RAM so với float64.
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}

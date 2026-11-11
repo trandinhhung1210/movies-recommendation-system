@@ -252,7 +252,14 @@ class Recommender:
      #==================================================
      #Các phương thức cốt lõi và dùng chung
      #==================================================
-
+     def _check_is_fitted(self):
+          """Kiểm tra mô hình đã được huấn luyện chưa trước khi dự đoán"""
+          if not self.is_fitted:
+               raise RuntimeError(
+                    f"Mô hình '{self.name}' chưa được train!"
+                    " Vui lòng gọi fit(train_set) trước khi dự đoán hoặc gợi ý."
+               )
+          
      def fit(self, train_set, val_set=None):
           """Khởi tạo thông tin từ tập train và đánh dấu mô hình sẵn sàng
           
@@ -269,6 +276,10 @@ class Recommender:
           self: Recommender
                Trả về chính object để hỗ trợ method chaining: model.fit(train_set).recommend(user_id)
           """
+
+          if train_set is None or train_set.num_users == 0 or train_set.num_items == 0:
+               raise ValueError("train_set không được rỗng.")
+          
           # Cảnh báo nếu mô hình ghi đè mô hình cũ
           if self.is_fitted:
                warnings.warn(
@@ -362,6 +373,7 @@ class Recommender:
           float
                Điểm đánh giá dự đoán đã được clip
           """
+          self._check_is_fitted()
 
           try:
                rating_pred = self.score(user_idx, item_idx)
@@ -394,6 +406,8 @@ class Recommender:
                - ranked_items: np.ndarray chỉ số các item đã sắp xếp (cao -> thấp)
                - item_score: np.ndarray điểm tương ứng với item_indices đầu vào
           """
+          self._check_is_fitted()
+
           #Lấy điểm dự đoán cho tất cả items của user này
           try:
                known_item_scores = self.score(user_idx)
@@ -454,18 +468,19 @@ class Recommender:
           ValueError
                Nếu user_id không tồn tại trong mô hình, hoặc k không hợp lệ
           """
+          self._check_is_fitted()
 
-          #Ánh xạ user_id -> user_idx
+          # Kiểm tra tính hợp lệ của k
+          if k < -1 or k == 0 or (k != -1 and k > self.total_items):
+               raise ValueError(
+                    f"k = {k} không hợp lệ. Yêu cầu k = -1 hoặc 1 <= k <= {self.total_items}"
+               )
+          
+          # Ánh xạ user_id -> user_idx
           user_idx = self.uid_map.get(user_id, -1)
           if user_idx == -1:
                raise ValueError(
                     f"User '{user_id}' không tồn tại trong mô hình."
-               )
-          
-          #Kiểm tra k hợp lệ không
-          if k < -1 or (k != -1 and k > self.total_items):
-               raise ValueError(
-                    f"k={k} không hợp lệ. Cần -1 <= k <= {self.total_items}."
                )
 
           #Xác định tập candidate items

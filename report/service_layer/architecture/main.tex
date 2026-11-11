@@ -1,2 +1,47 @@
 \section{Kiến trúc và luồng xử lý}
-% Thành viên phụ trách bổ sung nội dung tại đây.
+
+\subsection{Kiến trúc hệ thống}
+Tầng Dịch vụ (Service Layer) đóng vai trò là thành phần điều phối trung tâm trong kiến trúc hệ thống, chịu trách nhiệm kết nối và quản lý luồng tương tác giữa tầng Dữ liệu, tầng Mô hình và tầng Đánh giá.
+
+Hình \ref{service_layer_pipeline} biểu diễn sơ đồ luồng hoạt động tổng thể của tầng Dịch vụ thông qua ba phân vùng trách nhiệm (swimlanes) chính: \texttt{main.py}, \texttt{App} và \texttt{Experiment}.
+
+Quy trình xử lý khởi đầu tại tập tin \texttt{main.py}. Tại đây, hệ thống tiến hành tải dữ liệu người dùng và danh mục sản phẩm, đồng thời cấu hình các tham số cho Mô hình gợi ý, Phương pháp đánh giá và các Độ đo hiệu năng. Sau khi đối tượng \texttt{App} được khởi tạo và kích hoạt, ứng dụng sẽ khởi tạo một thư mục lưu trữ tạm thời và ủy quyền nhiệm vụ đánh giá cho đối tượng \texttt{Experiment}. 
+
+Tại tầng thực thi thử nghiệm, \texttt{Experiment} điều phối phương pháp đánh giá, ghi nhận kết quả thực thi vào đối tượng \texttt{ExperimentResult}, xuất các tập tin trọng số của mô hình ra thư mục tạm và xuất kết quả tổng hợp lên màn hình console. Khi quá trình đánh giá hoàn tất, \texttt{App} tiến hành nạp mô hình đã lưu từ thư mục tạm vào thành phần phục vụ \texttt{Recommender} để chuẩn bị cho giai đoạn vận hành thực tế.
+
+Trong giai đoạn phục vụ gợi ý (Serving phase), \texttt{App} duy trì một vòng lặp sự kiện nhằm tiếp nhận định danh người dùng (\texttt{user\_id}) và số lượng sản phẩm cần gợi ý (\texttt{k}). Khi nhận được tín hiệu kết thúc (chuỗi \texttt{"q"}), ứng dụng sẽ tự động dọn dẹp thư mục tạm và thu hồi tài nguyên hệ thống. Đối với các yêu cầu hợp lệ, hệ thống sẽ chuyển tiếp truy vấn tới \texttt{Recommender}, nhận danh sách mã định danh sản phẩm được gợi ý, tra cứu thông tin chi tiết tương ứng để trả kết quả về giao diện đầu ra và tiếp tục chờ đợi các yêu cầu kế tiếp.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{service_layer/architecture/pipeline.png}
+    \caption{Sơ đồ luồng hoạt động của tầng Dịch vụ Gợi ý}
+    \label{service_layer_pipeline}
+\end{figure}
+
+\subsection{Sơ đồ UML kiến trúc tĩnh}
+Cấu trúc tĩnh và các mối quan hệ thành phần trong tầng Dịch vụ được mô hình hóa chi tiết thông qua sơ đồ lớp UML.
+
+Hình \ref{service_layer_uml} biểu diễn kiến trúc tĩnh của tầng Dịch vụ Gợi ý, minh họa cấu trúc phân chia gói (package), các lớp cốt lõi và các mối quan hệ cấu trúc giữa chúng:
+
+\begin{itemize}
+    \item \textbf{Tổ chức gói (Package Organization):} Các lớp thành phần được đóng gói dựa trên chức năng nghiệp vụ riêng biệt:
+    \begin{itemize}
+        \item Gói \texttt{experiment}: Chứa các lớp phục vụ quy trình thực thi thử nghiệm, đo lường và quản lý kết quả bao gồm \texttt{Experiment}, \texttt{ExperimentResult} và \texttt{Result}.
+        \item Gói \texttt{serving}: Chứa lớp \texttt{App} đóng vai trò điều phối toàn bộ ứng dụng và cung cấp dịch vụ gợi ý.
+    \end{itemize}
+    \item \textbf{Quan hệ Phụ thuộc và Khởi tạo (Dependency \& Creation):} Lớp \texttt{App} thuộc gói \texttt{serving} phụ thuộc trực tiếp vào gói \texttt{experiment} thông qua mối quan hệ khởi tạo (\texttt{«create»}) đối tượng \texttt{Experiment} trong giai đoạn thực thi đánh giá.
+    \item \textbf{Quan hệ Kế thừa (Inheritance):} Lớp \texttt{ExperimentResult} kế thừa từ lớp dữ liệu chuẩn \texttt{list} của Python, cho phép tái sử dụng các thao tác danh sách sẵn có nhưng bổ sung các cơ chế kiểm tra ràng buộc kiểu dữ liệu nghiêm ngặt.
+    \item \textbf{Quan hệ Kết hợp và Tụ họp (Aggregation \& Composition):}
+    \begin{itemize}
+        \item Lớp \texttt{Experiment} sở hữu các thuộc tính \texttt{\_result} và \texttt{\_val\_result} kiểu \texttt{ExperimentResult}.
+        \item Lớp \texttt{ExperimentResult} duy trì một tập hợp chứa các đối tượng \texttt{Result}.
+    \end{itemize}
+    \item \textbf{Quan hệ Phụ thuộc Mô hình ngoại vi (External Dependency):} Lớp \texttt{App} liên kết tới interface/lớp trừu tượng \texttt{Recommender} thuộc tầng Mô hình thông qua thuộc tính \texttt{\_served\_model}. Cơ chế này giúp \texttt{App} thực thi các phương thức \texttt{load()} và \texttt{recommend()} mà không bị phụ thuộc trực tiếp vào các thuật toán triển khai cụ thể.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{service_layer/architecture/service_layer_uml.png}
+    \caption{Sơ đồ UML kiến trúc tĩnh của tầng Dịch vụ Gợi ý}
+    \label{service_layer_uml}
+\end{figure}

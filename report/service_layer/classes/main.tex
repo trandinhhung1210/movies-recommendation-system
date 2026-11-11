@@ -1,2 +1,46 @@
-\section{Nhiệm vụ các lớp và cơ sở xử lý}
-% Thành viên phụ trách bổ sung nội dung tại đây.
+\section{Trách nhiệm của các lớp chính}
+
+Tầng Dịch vụ được thiết kế tuân thủ nguyên tắc Đơn trách nhiệm (Single Responsibility Principle - SRP). Bảng \ref{tab:service_layer_responsibilities} tóm tắt vai trò cốt lõi và các phụ thuộc chính của từng lớp trong hệ thống.
+
+\begin{table}[htbp]
+\centering
+\caption{Tóm tắt trách nhiệm và quan hệ phụ thuộc của các lớp trong Tầng Dịch vụ}
+\label{tab:service_layer_responsibilities}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|l|X|X|}
+\hline
+\textbf{Tên lớp / File} & \textbf{Trách nhiệm chính (Single Responsibility)} & \textbf{Tương tác \& Phụ thuộc chính} \\ \hline
+\texttt{App} (\texttt{app.py}) & Điều phối vòng đời ứng dụng: Kích hoạt đánh giá mô hình, quản lý tập tin lưu trữ tạm thời, nạp checkpoint và điều hành giao diện phục vụ gợi ý. & Phụ thuộc vào các tham số đầu vào \texttt{data}, \texttt{model}, \texttt{eval\_method}, \texttt{metrics}, \texttt{item\_metadata}. Điều khiển đối tượng \texttt{Experiment} và \texttt{Recommender}. \\ \hline
+\texttt{Experiment} (\texttt{experiment.py}) & Thực thi quy trình đánh giá thử nghiệm độc lập trên danh sách các mô hình và ghi nhận kết quả. & Triệu hồi \texttt{eval\_method.evaluate()} và \texttt{model.save()}, trả về đối tượng \texttt{ExperimentResult}. \\ \hline
+\texttt{Result} (\texttt{result.py}) & Lưu trữ và chuẩn hóa định dạng hiển thị kết quả đánh giá cho một mô hình đơn lẻ. & Nhận dữ liệu \texttt{metric\_avg\_results}, sử dụng hàm bổ trợ \texttt{\_table\_format} để dựng cấu trúc bảng biểu. \\ \hline
+\texttt{ExperimentResult} (\texttt{result.py}) & Tập hợp danh sách các đối tượng \texttt{Result}, kiểm soát tính nhất quán của dữ liệu và xuất bảng tổng hợp. & Kế thừa từ \texttt{list}, quản lý tập hợp các đối tượng \texttt{Result}. \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsubsection*{Chi tiết trách nhiệm của từng lớp}
+
+\begin{enumerate}
+    \item \textbf{Lớp \texttt{App} (\texttt{implement/serving/app.py}):}
+    \begin{itemize}
+        \item \textbf{Vai trò:} Bộ điều phối trung tâm của ứng dụng (Application Controller).
+        \item \textbf{Nhiệm vụ cụ thể:} Khởi tạo môi trường lưu trữ tạm thời (\texttt{TemporaryDirectory}), kích hoạt quy trình thử nghiệm \texttt{Experiment}, nạp trọng số mô hình đã huấn luyện (\texttt{Recommender.load}), và điều hành vòng lặp sự kiện tiếp nhận đầu vào (\texttt{input\_fn}) nhằm xuất kết quả gợi ý ra đầu ra (\texttt{output\_fn}).
+    \end{itemize}
+
+    \item \textbf{Lớp \texttt{Experiment} (\texttt{implement/experiment/experiment.py}):}
+    \begin{itemize}
+        \item \textbf{Vai trò:} Thành phần thực thi thử nghiệm đánh giá (Evaluation Runner).
+        \item \textbf{Nhiệm vụ cụ thể:} Tiếp nhận tập hợp mô hình cùng các độ đo (\texttt{metrics}), điều phối phương pháp phân tách dữ liệu (\texttt{eval\_method.evaluate()}) để trích xuất các chỉ số trên tập Test/Validation, đồng thời thực thi lệnh lưu checkpoint của mô hình (\texttt{model.save()}).
+    \end{itemize}
+
+    \item \textbf{Lớp \texttt{Result} (\texttt{implement/experiment/result.py}):}
+    \begin{itemize}
+        \item \textbf{Vai trò:} Đối tượng chứa dữ liệu (Data Transfer Object / Data Holder) biểu diễn kết quả thử nghiệm của một mô hình đơn lẻ.
+        \item \textbf{Nhiệm vụ cụ thể:} Đóng gói thông tin định danh mô hình cùng giá trị các độ đo, đồng thời ghi đè phương thức \texttt{\_\_str\_\_()} kết hợp với hàm \texttt{\_table\_format()} để tự biểu diễn dữ liệu dưới dạng bảng bản in chuẩn hóa.
+    \end{itemize}
+
+    \item \textbf{Lớp \texttt{ExperimentResult} (\texttt{implement/experiment/result.py}):}
+    \begin{itemize}
+        \item \textbf{Vai trò:} Lớp tập hợp (Collection Class) quản lý danh sách các kết quả thử nghiệm.
+        \item \textbf{Nhiệm vụ cụ thể:} Kế thừa từ lớp danh sách chuẩn (\texttt{list}), thực thi cơ chế kiểm tra ràng buộc kiểu dữ liệu (\texttt{\_validate\_result}) khi gọi \texttt{append()} hoặc \texttt{extend()}, và khởi tạo cấu trúc bảng so sánh tổng hợp giữa các mô hình thử nghiệm.
+    \end{itemize}
+\end{enumerate}

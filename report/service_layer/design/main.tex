@@ -1,2 +1,41 @@
 \section{Thiết kế lớp}
-% Thành viên phụ trách bổ sung nội dung tại đây.
+
+\subsection{Các nguyên tắc OOP được áp dụng}
+
+\begin{enumerate}
+    \item \textbf{Ứng dụng các tính chất cốt lõi của OOP:}
+    \begin{itemize}
+        \item \textbf{Tính đóng gói (Encapsulation):} Trạng thái nội bộ của các lớp như \texttt{App} (\texttt{\_served\_model}, \texttt{\_data}) và \texttt{Experiment} (\texttt{\_models}, \texttt{\_metrics}) được bảo vệ bằng cơ chế phạm vi truy cập private (sử dụng tiền tố \texttt{\_}). Việc tương tác với các trạng thái này bắt buộc phải thông qua các phương thức công khai chuẩn hóa như \texttt{run()} hoặc \texttt{\_serve\_request()}.
+        \item \textbf{Tính trừu tượng (Abstraction):} Lớp \texttt{App} và \texttt{Experiment} tương tác với các mô hình gợi ý thông qua giao diện trừu tượng (Duck Typing/Protocol) mà không phụ thuộc vào lớp triển khai cụ thể (như \texttt{MF}), miễn là mô hình đáp ứng đúng giao diện phương thức \texttt{save()} hoặc \texttt{recommend()}.
+        \item \textbf{Tính kế thừa (Inheritance):} Lớp \texttt{ExperimentResult} kế thừa từ lớp \texttt{list} nhằm tái sử dụng các thao tác trên mảng động, đồng thời ghi đè các phương thức \texttt{append()} và \texttt{extend()} để tích hợp thêm các điều kiện kiểm tra dữ liệu đầu vào.
+        \item \textbf{Tính đa hình (Polymorphism):} Việc chuẩn hóa hai tham số \texttt{input\_fn} và \texttt{output\_fn} trong \texttt{App} giúp linh hoạt thay đổi cơ chế I/O. Hệ thống có thể hoạt động ở chế độ mặc định qua giao diện dòng lệnh (CLI), hoặc tiếp nhận các hàm giả lập (mock functions) phục vụ kiểm thử tự động (Unit Testing).
+    \end{itemize}
+
+    \item \textbf{Áp dụng các nguyên tắc thiết kế phần mềm (SOLID):}
+    \begin{itemize}
+        \item \textbf{Nguyên tắc Đơn trách nhiệm (Single Responsibility Principle - SRP):} Các thành phần được phân định trách nhiệm rõ ràng: \texttt{Experiment} chịu trách nhiệm thực thi thử nghiệm, \texttt{Result} đảm nhận định dạng dữ liệu đầu ra, và \texttt{App} đóng vai trò điều phối dịch vụ.
+        \item \textbf{Nguyên tắc Đảo ngược Phụ thuộc (Dependency Inversion Principle - DIP / Dependency Injection):} Lớp \texttt{App} không tự khởi tạo các đối tượng phụ thuộc bên trong mà tiếp nhận chúng (\texttt{data}, \texttt{model}, \texttt{metrics}, \texttt{eval\_method}) từ bên ngoài thông qua phương thức khởi tạo \texttt{\_\_init\_\_} được tiêm vào từ \texttt{main.py}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Quyết định thiết kế và đánh đổi}
+
+\begin{itemize}
+    \item \textbf{Cơ chế lưu trữ tạm thời mô hình (\texttt{TemporaryDirectory}):}
+    \begin{itemize}
+        \item \textit{Quyết định thiết kế:} Trong phương thức \texttt{App.run()}, mô hình sau khi huấn luyện sẽ được xuất ra tập tin checkpoint trong thư mục tạm (\texttt{TemporaryDirectory}) trước khi nạp ngược lại vào bộ nhớ để phục vụ truy vấn.
+        \item \textit{Đánh đổi kỹ thuật:} Đảm bảo sự tách biệt tuyệt đối giữa quy trình huấn luyện và quy trình phục vụ (mô phỏng chính xác cơ chế nạp mô hình trong môi trường sản xuất), tuy nhiên phát sinh thêm chi phí thao tác I/O trên đĩa cứng.
+    \end{itemize}
+
+    \item \textbf{Trừu tượng hóa các hàm nhập/xuất dữ liệu (\texttt{input\_fn}, \texttt{output\_fn}):}
+    \begin{itemize}
+        \item \textit{Quyết định thiết kế:} Cho phép tùy biến phương thức nhập \texttt{input\_fn} và xuất \texttt{output\_fn} thông qua tham số khởi tạo của \texttt{App}.
+        \item \textit{Đánh đổi kỹ thuật:} Tăng cường tính linh hoạt và khả năng kiểm thử (cho phép giả lập tương tác người dùng trong Unit Test mà không cần can thiệp từ bàn phím), nhưng làm gia tăng số lượng tham số trong phương thức khởi tạo \texttt{\_\_init\_\_}.
+    \end{itemize}
+
+    \item \textbf{Kế thừa \texttt{list} kết hợp cơ chế kiểm tra kiểu dữ liệu chủ động (Defensive Type Checking):}
+    \begin{itemize}
+        \item \textit{Quyết định thiết kế:} Ghi đè các phương thức \texttt{append()} và \texttt{extend()} trong \texttt{ExperimentResult} để thực hiện ràng buộc \texttt{isinstance(result, Result)} và kiểm tra sự nhất quán của tập hợp các độ đo.
+        \item \textit{Đánh đổi kỹ thuật:} Ngăn ngừa rủi ro sai lệch cấu trúc dữ liệu khi render bảng biểu tổng hợp, nhưng tiêu tốn thêm chi phí kiểm tra điều kiện tại thời điểm thực thi (runtime).
+    \end{itemize}
+\end{itemize}

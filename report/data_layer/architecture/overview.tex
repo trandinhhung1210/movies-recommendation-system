@@ -19,7 +19,7 @@ Kiến trúc của tầng Dữ liệu được tổ chức xoay quanh ba gói ch
 \label{fig:data-overview}
 \end{figure}
 
-Bố cục các gói và mối quan hệ giữa các thành phần trên Hình 1.1 bao gồm:
+Bố cục các gói và mối quan hệ giữa các thành phần trên Hình~\ref{fig:data-overview} bao gồm:
 \begin{itemize}
 \item \textbf{Gói \texttt{Implement\_Data} (\texttt{implement/data/}):} Là vùng lõi của tầng dữ liệu, chứa lớp đọc dữ liệu \texttt{Reader}, lớp quản trị cấu trúc dữ liệu trung tâm \texttt{Dataset}, cùng cây phân cấp ngoại lệ bắt đầu từ lớp cơ sở \texttt{RecommendationSystemError} và bốn lớp ngoại lệ con chuyên biệt (\texttt{DataFormatError}, \texttt{EmptyDataError}, \texttt{ItemNotFoundError}, \texttt{UserNotFoundError}).
 \item \textbf{Gói \texttt{Implement\_Datasets} (\texttt{implement/datasets/}):} Đại diện bởi module \texttt{movielens} (\texttt{MovieLensLoader}), cung cấp hai hàm nạp dữ liệu chuyên biệt cho bộ dữ liệu MovieLens là \texttt{load\_feedback()} và \texttt{load\_movies()}.

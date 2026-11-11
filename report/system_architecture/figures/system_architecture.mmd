@@ -1,0 +1,59 @@
+flowchart LR
+    subgraph S1["1. Dữ liệu & Đọc đĩa"]
+        direction TB
+        RCSV[("ratings.csv<br/>100k ratings")]
+        MCSV[("movies.csv<br/>9.7k movies")]
+        ML["movielens<br/>load_feedback()<br/>load_movies()"]
+        RD["Reader<br/>validate & filter"]
+        RCSV --> ML
+        MCSV --> ML
+        ML --> RD
+    end
+
+    subgraph S2["2. Tầng Dữ liệu"]
+        direction TB
+        DS["Dataset<br/>• uir_tuple (32-bit)<br/>• csr_matrix (thưa)<br/>• ID Mappings<br/>• Batch Generators"]
+    end
+
+    subgraph S3["3. Tầng Đánh giá"]
+        direction TB
+        SP["StratifiedSplit<br/>Chia Train/Test theo User"]
+        MT["RankingMetric<br/>Recall@K, NDCG@K"]
+        EV["BaseMethod.evaluate()<br/>ranking_eval()"]
+        SP --> EV
+        MT --> EV
+    end
+
+    subgraph S4["4. Tầng Mô hình"]
+        direction TB
+        REC["Recommender (Base)<br/>fit, rate, rank, save, load"]
+        ANN["ANNMixin<br/>vector search"]
+        MF["MF (SGD Biased)<br/>u/i factors & biases"]
+        MF --> REC
+        MF --> ANN
+    end
+
+    subgraph S5["5. Tầng Dịch vụ & CLI"]
+        direction TB
+        EXP["Experiment<br/>Chạy đánh giá<br/>& lưu .pkl"]
+        APP["App (Facade)<br/>Quản lý Serving<br/>& nạp mô hình"]
+        MAIN["main.py<br/>(Điểm khởi chạy)"]
+        USER(["Người dùng cuối<br/>(CLI Request Top-K)"])
+        MAIN --> APP
+        APP --> EXP
+        APP <--> USER
+    end
+
+    RD -- "UIR tuples" --> SP
+    SP -- "build()" --> DS
+    DS -- "train_set" --> MF
+    EXP --> EV
+    EV -- "chấm điểm" --> REC
+    REC -- "recommend()" --> APP
+    ML -. "metadata phim" .-> APP
+
+    style S1 fill:#F8FAFC,stroke:#64748B,stroke-width:1.5px
+    style S2 fill:#EFF6FF,stroke:#1D4ED8,stroke-width:1.5px
+    style S3 fill:#ECFDF5,stroke:#047857,stroke-width:1.5px
+    style S4 fill:#FEF3C7,stroke:#B45309,stroke-width:1.5px
+    style S5 fill:#F3E8FF,stroke:#7E22CE,stroke-width:1.5px

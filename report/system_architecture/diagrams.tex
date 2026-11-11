@@ -1,0 +1,39 @@
+\section{Sơ đồ tổng thể}
+
+\subsection{Sơ đồ luồng kiến trúc phân tầng}
+
+Hình~\ref{fig:system-arch} trình bày bức tranh tổng thể luồng xử lý dữ liệu và sự tương tác giữa bốn tầng chức năng từ tệp CSV đầu vào tới giao diện phục vụ người dùng cuối.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=27cm, height=18cm, keepaspectratio]{system_architecture/figures/system_architecture.png}
+\caption{Sơ đồ kiến trúc tổng thể bốn tầng và luồng dữ liệu đầu cuối của hệ thống.}
+\label{fig:system-arch}
+\end{figure}
+
+Từ sơ đồ kiến trúc trên, có thể thấy rõ ranh giới phụ thuộc một chiều và tính tách biệt trách nhiệm của hệ thống:
+\begin{itemize}\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
+    \item \textbf{Tách biệt đọc đĩa và xử lý số học:} \texttt{Reader} và \texttt{movielens} chịu trách nhiệm làm sạch dữ liệu đĩa cứng, trong khi \texttt{Dataset} cô lập hoàn toàn các tầng trên khỏi định dạng CSV.
+    \item \textbf{Điều phối thông qua hợp đồng trừu tượng:} Tầng Dịch vụ (\texttt{App}, \texttt{Experiment}) và Tầng Đánh giá (\texttt{BaseMethod}) chỉ làm việc thông qua giao diện của \texttt{Recommender} và \texttt{RankingMetric}, giúp dễ dàng thay thế mô hình \texttt{MF} bằng bất kỳ thuật toán nào khác (như bộ điều hợp \texttt{CornacModel} trong \texttt{compare.py}).
+\end{itemize}
+
+    
+\subsection{Sơ đồ lớp UML tổng thể toàn hệ thống}
+
+Hình~\ref{fig:overall-uml} mô tả sơ đồ lớp UML tổng thể của cả bốn gói nghiệp vụ, thể hiện đầy đủ các thuộc tính, phương thức và các quan hệ kế thừa, đa kế thừa, kết hợp và phụ thuộc.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{system_architecture/figures/overall_uml.png}
+\caption{Sơ đồ lớp UML tổng thể kết nối bốn tầng của hệ thống gợi ý phim.}
+\label{fig:overall-uml}
+\end{figure}
+
+Sơ đồ UML tổng thể làm nổi bật các trục thiết kế cốt lõi sau:
+\begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+    \item \textbf{Trục Kế thừa và Đa kế thừa:} \texttt{StratifiedSplit} kế thừa từ \texttt{BaseMethod}; \texttt{Recall} và \texttt{NDCG} kế thừa lớp trừu tượng \texttt{RankingMetric}; \texttt{MF} kế thừa lớp trừu tượng \texttt{Recommender} kết hợp với \texttt{ANNMixin}; \texttt{ExperimentResult} kế thừa từ kiểu \texttt{list} chuẩn của Python.
+    \item \textbf{Trục Tích hợp và Phụ thuộc:} \texttt{App} giữ tham chiếu tới dữ liệu, mô hình (\texttt{Recommender}) và phương pháp đánh giá (\texttt{BaseMethod}), đồng thời khởi tạo \texttt{Experiment} khi gọi \texttt{run()}. \texttt{Experiment} thực thi vòng lặp đánh giá và đóng gói các bản ghi \texttt{Result} vào \texttt{ExperimentResult}.
+    \item \textbf{Trục Trao đổi Dữ liệu:} \texttt{BaseMethod} chuyển đổi danh sách tương tác thô từ \texttt{Reader} thành cặp \texttt{Dataset} (\texttt{train\_set}, \texttt{test\_set}), sau đó chuyển giao cho \texttt{MF} truy xuất \texttt{uir\_tuple} khi huấn luyện và \texttt{csr\_matrix} khi lọc phim đã xem.
+\end{itemize}
+
+\clearpage

@@ -1,0 +1,112 @@
+%%{init: {"class": {"hideEmptyMembersBox": true}}}%%
+classDiagram
+    direction TB
+
+    namespace Service_Layer {
+        class App {
+            -_served_model
+            +run()
+            #_train_and_load()
+            #_serve_request(user_id, k)
+        }
+        class Experiment {
+            -_models
+            -_metrics
+            +run()
+        }
+        class ExperimentResult {
+            +append()
+            +extend()
+        }
+        class Result {
+            +model_name
+            +metric_avg_results
+        }
+    }
+
+    namespace Model_Layer {
+        class Recommender {
+            <<abstract>>
+            +is_fitted
+            +fit(train_set, val_set)
+            +score(user_idx, item_idx)*
+            +rank(user_idx, item_indices)
+            +recommend(user_id, k)
+            +save()
+            +load()$
+        }
+        class ANNMixin {
+            <<mixin>>
+            +get_user_vectors()
+            +get_item_vectors()
+        }
+        class MF {
+            +k
+            +learning_rate
+            +u_factors
+            +i_factors
+            +fit()
+            +score()
+        }
+    }
+
+    namespace Evaluation_Layer {
+        class BaseMethod {
+            +train_set
+            +test_set
+            +build()
+            +evaluate()
+        }
+        class StratifiedSplit {
+            +test_size
+            +split()
+        }
+        class RankingMetric {
+            <<abstract>>
+            +k
+            +compute()*
+        }
+        class Recall
+        class NDCG
+    }
+
+    namespace Data_Layer {
+        class Dataset {
+            +num_users
+            +num_items
+            +uir_tuple
+            +csr_matrix
+            +from_uir()$
+        }
+        class Reader {
+            +min_user_freq
+            +min_item_freq
+            +read()
+        }
+        class movielens {
+            <<module>>
+            +load_feedback()
+            +load_movies()
+        }
+    }
+
+    App ..> Experiment : creates & runs
+    Experiment *-- ExperimentResult : produces
+    ExperimentResult *-- Result : contains
+
+    App o-- Recommender : serves
+    Experiment o-- Recommender : evaluates
+    Experiment o-- BaseMethod : uses
+    Experiment o-- RankingMetric : passes
+
+    Recommender <|-- MF
+    ANNMixin <|-- MF
+    BaseMethod <|-- StratifiedSplit
+    BaseMethod ..> RankingMetric : computes
+    RankingMetric <|-- Recall
+    RankingMetric <|-- NDCG
+
+    MF ..> Dataset : reads
+    BaseMethod ..> Dataset : builds
+    StratifiedSplit <.. Reader : UIR tuples
+    Reader <.. movielens : uses

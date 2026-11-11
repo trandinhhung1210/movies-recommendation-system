@@ -1,0 +1,25 @@
+\begin{frame}{Ranking}
+\small Một user có relevant set $R_u=\{A,C,F\}$; xét top-3.
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{Ranking 1: B, A, D}
+\centering
+\begin{tikzpicture}[scale=1.17,transform shape]
+\moviecard{0}{0}{B}{royal}\moviecard{1.65}{0}{A}{positive}\moviecard{3.3}{0}{D}{royal}
+\node[font=\small] at (.67,1.9) {\#1};\node[font=\small] at (2.32,1.9) {\#2};\node[font=\small] at (3.97,1.9) {\#3};
+\end{tikzpicture}
+\end{block}
+\column{.49\textwidth}
+\begin{block}{Ranking 2: A, B, D}
+\centering
+\begin{tikzpicture}[scale=1.17,transform shape]
+\moviecard{0}{0}{A}{positive}\moviecard{1.65}{0}{B}{royal}\moviecard{3.3}{0}{D}{royal}
+\node[font=\small] at (.67,1.9) {\#1};\node[font=\small] at (2.32,1.9) {\#2};\node[font=\small] at (3.97,1.9) {\#3};
+\end{tikzpicture}
+\end{block}
+\end{columns}
+\medskip
+\textbf{Recall} đo mức tìm đủ phim relevant.\quad
+\textbf{NDCG} xét thêm vị trí.\\[2mm]
+\footnotesize Viền xanh lá: relevant. A--F là ký hiệu minh họa bằng poster, không phải movie ID.
+\end{frame}

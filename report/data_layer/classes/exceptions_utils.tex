@@ -1,4 +1,4 @@
-\newpage
+
 \subsection{Hệ thống Exception Layer và Module CommonUtils}
 \subsubsection{Cây phân cấp ngoại lệ trong \texttt{implement/data/exceptions.py}}
 Thay vì để các lỗi dữ liệu phát sinh dưới dạng các ngoại lệ chung của Python khiến tầng gọi khó phân biệt nguyên nhân, tầng Dữ liệu định nghĩa một cây phân cấp gồm 5 lớp ngoại lệ chuyên biệt:
@@ -16,8 +16,8 @@ Lớp ngoại lệ & Lớp cha & Ý nghĩa và trạng thái đóng gói thêm\\
 \bottomrule
 \end{tabularx}
 \end{center}
-
-Đáng chú ý, lớp \texttt{DataFormatError} ghi đè phương thức \texttt{\_\_str\_\_()} để tự động ghép thêm vị trí dòng và nội dung dòng gây lỗi vào thông điệp gốc:
+\newpage
+Ngoài ra, lớp \texttt{DataFormatError} ghi đè phương thức \texttt{\_\_str\_\_()} để tự động ghép thêm vị trí dòng và nội dung dòng gây lỗi vào thông điệp gốc:
 \begin{lstlisting}
 def __str__(self):
     msg = super().__str__()
@@ -25,10 +25,10 @@ def __str__(self):
         msg += f" (Dong {self.line_num}: '{self.line_content}')"
     return msg
 \end{lstlisting}
-Khi tệp CSV có hàng trăm nghìn dòng bị hỏng ở một dòng bất kỳ, thông báo lỗi trả về sẽ chỉ rõ số dòng và chuỗi nguyên bản của dòng đó, giúp rút ngắn đáng kể thời gian kiểm tra dữ liệu.
+Khi tệp CSV có nhiều dòng bị hỏng, thông báo lỗi sẽ chỉ rõ vị trí dòng và chuỗi nguyên bản để phục vụ gỡ lỗi. Về phạm vi sử dụng hiện tại trong toàn hệ thống, \texttt{DataFormatError} và \texttt{EmptyDataError} được phát sinh trực tiếp tại \texttt{Reader.read()}, còn \texttt{UserNotFoundError} và \texttt{ItemNotFoundError} được định nghĩa sẵn cho tầng dữ liệu.
 
 \subsubsection{Các hàm dùng chung trong \texttt{implement/utils/common.py}}
-Module \texttt{common} tập hợp 9 hàm tiện ích toán học, quản lý trạng thái ngẫu nhiên và thao tác mảng được sử dụng xuyên suốt tầng Dữ liệu và các tầng lân cận:
+Module \texttt{common} tập hợp 9 hàm tiện ích về xác thực định dạng, quản lý trạng thái ngẫu nhiên và xử lý mảng. Trong pipeline thực thi hiện tại, \texttt{validate\_format()} và \texttt{get\_rng()} được gọi trực tiếp tại \texttt{Reader} và \texttt{Dataset}; 7 hàm còn lại đóng vai trò thư viện tiện ích dự phòng (đã được kiểm thử đơn vị tại \texttt{tests/test\_common.py}, riêng hàm \texttt{clip()} trong tầng Mô hình được định nghĩa độc lập trong \texttt{recommender.py}):
 \begin{enumerate}
 \item \textbf{\texttt{validate\_format(fmt: str, valid\_formats: list) -> str}:} Chuyển cả tham số \texttt{fmt} và danh sách \texttt{valid\_formats} về chữ in hoa (\texttt{.upper()}) để so sánh không phân biệt hoa thường (ví dụ truyền \texttt{"uir"} vẫn khớp với \texttt{"UIR"}). Nếu không thuộc danh sách hỗ trợ, hàm ném \texttt{ValueError}.
 \item \textbf{\texttt{get\_rng(seed)}:} Chuẩn hóa việc khởi tạo bộ sinh số ngẫu nhiên nhằm đảm bảo tính reproducibility:

@@ -25,3 +25,7 @@ main.*
 !main.tex
 # Log files
 *.log
+
+# Scratch directory
+scratch/
+

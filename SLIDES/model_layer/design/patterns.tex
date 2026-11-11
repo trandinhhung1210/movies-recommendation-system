@@ -1,0 +1,42 @@
+\begin{frame}{Thiết kế Mẫu \& Đánh giá Kiến trúc}
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{Template Method Pattern}
+\footnotesize
+Lớp trừu tượng \texttt{Recommender} đóng băng bộ khung:
+\begin{itemize}
+\item \texttt{rate()}: Kẹp điểm và fallback cold-start.
+\item \texttt{rank()}: Gọi \texttt{score()}, dùng \texttt{argpartition}.
+\item \texttt{recommend()}: Ánh xạ ID, lọc seen items bằng CSR.
+\end{itemize}
+\smallskip
+\textcolor{royal}{\textbf{Open-Closed (OCP):}} Lớp con chỉ cần triển khai duy nhất \texttt{score()} để mở rộng mô hình mới mà không phải viết lại pipeline xếp hạng.
+\end{block}
+
+\column{.49\textwidth}
+\begin{block}{ANNMixin \& Mẹo nhúng Bias}
+\footnotesize
+Interface mở rộng cho tìm kiếm lân cận gần đúng:
+\vspace{-1mm}
+\[
+\mathbf{p}_u' = [\,\mathbf{p}_u \mid 1\,] \in \mathbb{R}^{k+1}, \quad
+\mathbf{q}_i' = [\,\mathbf{q}_i \mid b_i\,] \in \mathbb{R}^{k+1}
+\]
+\vspace{-2mm}
+\[
+\mathbf{p}_u'^T \mathbf{q}_i' = \mathbf{p}_u^T \mathbf{q}_i + b_i
+\]
+\vspace{-1mm}
+\textcolor{positive}{\textbf{Rank Invariance:}} $\mu + b_u$ là hằng số với mỗi user $u$, không đổi thứ tự xếp hạng; nhúng bias cho phép tìm kiếm MIPS trực tiếp.
+\end{block}
+\end{columns}
+
+\vspace{1mm}
+\begin{block}{Hạn chế kiến trúc phát hiện qua Codebase}
+\footnotesize
+\begin{itemize}
+\item \textbf{Khớp nối ngầm:} \texttt{MF} truy cập \texttt{global\_mean, min\_rating} do \texttt{BaseMethod.build()} gán động ngoài luồng vào \texttt{Dataset}.
+\item \textbf{Cấu hình mặc định:} Service gọi \texttt{recommend()} với \texttt{remove\_seen=False}, có thể gợi ý lại phim đã xem.
+\end{itemize}
+\end{block}
+\end{frame}

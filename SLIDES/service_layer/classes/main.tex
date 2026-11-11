@@ -1,0 +1,54 @@
+\begin{frame}{Trách nhiệm của các lớp chính}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{p{3.1cm}X X}
+\toprule
+\textbf{Lớp} & \textbf{Trách nhiệm chính} & \textbf{Tương tác / phụ thuộc}\\\midrule
+\texttt{App} & Điều phối vòng đời, temporary storage, load model và vòng lặp serving. & Nhận data, model, method, metrics, metadata từ bên ngoài.\\
+\texttt{Experiment} & Chạy evaluation trên các model và ghi kết quả. & Gọi \texttt{eval\_method.evaluate()} và \texttt{model.save()}.\\
+\texttt{Result} & Đóng gói metric của một model và định dạng bảng in. & Lưu \texttt{metric\_avg\_results} và kết quả theo user.\\
+\texttt{ExperimentResult} & Quản lý tập hợp các \texttt{Result}. & Kế thừa \texttt{list}, xác thực phần tử và metric.\\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Luồng request serving}
+\centering
+\begin{tikzpicture}
+\node[box,text width=2.7cm] (input) at (0,0) {CLI\\raw user ID, $K$};
+\node[box,text width=2.7cm] (map) at (3.8,0) {\texttt{Recommender}\\ID $\rightarrow$ index};
+\node[box,text width=2.7cm] (rank) at (7.6,0) {Score và rank\\top-$K$ item};
+\node[box,text width=2.7cm] (meta) at (3.8,-2.1) {Metadata\\item ID $\rightarrow$ title};
+\node[box,text width=2.7cm] (output) at (7.6,-2.1) {\texttt{output\_fn}\\danh sách kết quả};
+\draw[arr] (input)--(map);
+\draw[arr] (map)--(rank);
+\draw[arr] (rank)--(output);
+\draw[arr] (rank.south)--(meta.north);
+\draw[arr] (meta.east)--(output.west);
+\end{tikzpicture}
+\medskip
+\begin{block}{API boundary}
+\texttt{App} gọi \texttt{recommend(user\_id, k)} bằng raw ID; không truyền index nội bộ từ CLI.
+\end{block}
+\end{frame}
+
+\begin{frame}[fragile]{Dependency injection và kiểm thử}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{I/O được tiêm từ ngoài}
+\texttt{App} nhận \texttt{input\_fn} và \texttt{output\_fn}; mặc định là CLI nhưng có thể thay bằng hàm giả lập.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Ví dụ kiểm thử}
+\begin{verbatim}
+answers = iter(["1", "5", "q"])
+lines = []
+App(...,
+    input_fn=lambda _: next(answers),
+    output_fn=lines.append)
+\end{verbatim}
+\end{block}
+\end{columns}
+\medskip
+\textbf{Lợi ích:} kiểm thử vòng lặp serving mà không phụ thuộc bàn phím hoặc terminal.
+\end{frame}

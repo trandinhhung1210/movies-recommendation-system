@@ -1,0 +1,48 @@
+\begin{frame}{Thuật toán: Stochastic Gradient Descent (SGD)}
+\begin{block}{Hàm mục tiêu với điều chuẩn $L_2$ (Koren, 2009)}
+\vspace{-2mm}
+\[
+\min_{P, Q, b} \sum_{(u,i) \in \text{Train}} \big(r_{ui} - \hat{r}_{ui}\big)^2 + \lambda \Big( \|\mathbf{p}_u\|_2^2 + \|\mathbf{q}_i\|_2^2 + b_u^2 + b_i^2 \Big)
+\]
+\vspace{-3mm}
+\end{block}
+
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Quy tắc cập nhật tức thời (Per-rating)}
+\footnotesize
+Với mỗi cặp $(u, i, r_{ui})$, tính sai số $e_{ui} = r_{ui} - \hat{r}_{ui}$:
+\begin{itemize}
+\item \textbf{Cập nhật Biases ($use\_bias=True$):}
+\vspace{-1.5mm}
+\[
+\begin{aligned}
+b_u &\leftarrow b_u + \gamma \cdot (e_{ui} - \lambda \cdot b_u)\\
+b_i &\leftarrow b_i + \gamma \cdot (e_{ui} - \lambda \cdot b_i)
+\end{aligned}
+\]
+\vspace{-2.5mm}
+\item \textbf{Cập nhật Latent Factors (In-place):}
+\vspace{-1.5mm}
+\[
+\begin{aligned}
+\mathbf{p}_u &\leftarrow (1 - \gamma\lambda)\,\mathbf{p}_u + \gamma\,e_{ui}\,\mathbf{q}_i\\
+\mathbf{q}_i &\leftarrow (1 - \gamma\lambda)\,\mathbf{q}_i + \gamma\,e_{ui}\,\mathbf{p}_u^{(\text{cũ})}
+\end{aligned}
+\]
+\vspace{-2.5mm}
+\end{itemize}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Cơ chế ổn định hội tụ}
+\footnotesize
+\begin{itemize}
+\item \textbf{Tiền tính toán:} $\text{decay} = 1 - \gamma\lambda$ và $\text{lr\_reg} = \gamma\lambda$ tính sẵn ngoài vòng lặp.
+\item \textbf{Xáo trộn ngẫu nhiên:} \texttt{rng.permutation} mỗi epoch tránh chu kỳ cục bộ.
+\item \textbf{Suy giảm tốc độ học:} $\gamma_{epoch} = \gamma_0 \times (0.95)^{epoch-1}$ sau mỗi epoch để bước nhảy mịn dần.
+\item \textbf{Dừng sớm (Early Stopping):}\\ Tùy chọn (mặc định tắt); tự ngắt sau 5 epoch nếu $\text{RMSE}$ không giảm.
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}

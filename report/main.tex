@@ -1,19 +1,30 @@
+% !TEX program = pdflatex
 \documentclass[vietnamese]{reportDoCS2025}
 
 \usepackage{lmodern}
 \usepackage{anyfontsize}
-
+\usepackage{float}
+\usepackage{caption}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{shapes.multipart, positioning, arrows.meta, shadows}
+\usepackage{amssymb}
 \setcounter{tocdepth}{1}
 
 %--------------------------------------
 \university{ĐẠI HỌC QUỐC GIA TP. HỒ CHÍ MINH}
 \school{TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN}
-\title{Tiêu Đề}
-\subtitle{Báo Cáo Kỹ Thuật \\ Mã môn học - Tên môn học}
+\title{HỆ THỐNG GỢI Ý PHIM}
+\subtitle{Báo Cáo Kỹ Thuật \\ Thiết kế \& Thực nghiệm Hệ thống Gợi ý}
 
-\students{Tên sinh viên}
+\students{%
+  \textbf{25122003} -- Lê Thanh Phi \\
+  \textbf{25122007} -- Trần Đình Hưng \\
+  \textbf{25122015} -- Nguyễn Quốc Thái \\
+  \textbf{25122034} -- Vương Thành Phát
+}
 
-\supervisors{Tên giảng viên}
+\supervisors{TS. Lê Trung Hoàng}
 
 %--------------------------------------
 \addbibresource{biblio.bib}
@@ -25,12 +36,13 @@
 \pageNumber
 
 \contents
-% \listTables
-% \listImages
 
 %--------------------------------------
-\input{design-document/main}
-\input{experiment-report/main}
+\input{data_layer/main}
+\input{model_layer/main}
+\input{evaluation_layer/main}
+\input{service_layer/main}
+\input{experiment_report/main}
 
 \printbibliography
 

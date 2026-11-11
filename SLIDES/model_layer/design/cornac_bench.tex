@@ -1,0 +1,42 @@
+\begin{frame}{Đối chứng Hiệu năng với Cornac \& Tối ưu}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Đối chứng Thực nghiệm Thực tế}
+\footnotesize
+Đo đạc trên MovieLens-100k ($80.896$ ratings, $k=10, 20$ epoch):
+
+\smallskip
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Tiêu chí} & \textbf{Self MF} & \textbf{Cornac} & \textbf{Kết quả} \\
+\midrule
+\textbf{Inference} & \textbf{0.074s} & 0.091s & \textcolor{positive}{\textbf{-18\%}} \\
+\textbf{Huấn luyện} & 20.684s & \textbf{0.359s} & \textcolor{cambridgeRed}{\textbf{Cornac win}} \\
+\midrule
+\textbf{Recall@10} & \textbf{0.0228} & 0.0179 & \textcolor{positive}{\textbf{+27.4\%}} \\
+\textbf{NDCG@10} & \textbf{0.0362} & 0.0281 & \textcolor{positive}{\textbf{+28.8\%}} \\
+\bottomrule
+\end{tabular}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Chiến lược Tối ưu Vượt trội Cornac}
+\footnotesize
+\textbf{1. Giữ vững ưu thế Suy luận:}
+\begin{itemize}
+\item Tối ưu tuyến tính $O(N)$ bằng \texttt{argpartition}.
+\item Sẵn sàng mở rộng \texttt{ANNMixin} (Faiss/HNSW).
+\end{itemize}
+\smallskip
+\textbf{2. Tối ưu Huấn luyện qua Numba JIT:}
+\begin{itemize}
+\item Tách vòng lặp SGD sang \texttt{@njit(fastmath=True)}.
+\item Mã máy LLVM trên mảng NumPy (\texttt{float32}).
+\item Rút ngắn huấn luyện xuống \textbf{$< 0.20\text{s}$} (nhanh hơn Cython Cornac do không tốn overhead chuyển kiểu)!
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}

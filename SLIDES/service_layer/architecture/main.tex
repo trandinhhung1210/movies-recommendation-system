@@ -1,0 +1,67 @@
+\section{Service Layer}
+
+\begin{frame}{Vai trò của Service Layer}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Application Controller}
+\texttt{App} là bộ điều phối trung tâm, kết nối Data, Model và Evaluation.
+\end{block}
+\begin{block}{Vòng đời ứng dụng}
+Khởi tạo cấu hình $\rightarrow$ đánh giá mô hình $\rightarrow$ lưu checkpoint $\rightarrow$ nạp model $\rightarrow$ phục vụ truy vấn.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Tách trách nhiệm}
+\begin{itemize}
+  \item \texttt{Experiment}: chạy evaluation và lưu model.
+  \item \texttt{App}: điều phối, I/O và metadata.
+\end{itemize}
+\end{block}
+\end{columns}
+\medskip
+\textbf{Nguyên tắc:} App không tự cài đặt thuật toán huấn luyện hay công thức metric.
+\end{frame}
+
+\begin{frame}{Pipeline của Service Layer}
+\centering
+\includegraphics[height=.77\textheight]{../report/service_layer/architecture/pipeline.png}
+\end{frame}
+
+\begin{frame}{Diễn giải pipeline}
+\begin{enumerate}
+  \item \textbf{\texttt{main.py}} tải dữ liệu, cấu hình model, evaluation method và metrics.
+  \item \textbf{\texttt{App}} tạo \texttt{TemporaryDirectory} và ủy quyền cho \texttt{Experiment}.
+  \item \textbf{\texttt{Experiment}} đánh giá model, ghi \texttt{ExperimentResult}, lưu checkpoint và in kết quả.
+  \item \textbf{\texttt{App}} gọi \texttt{Recommender.load()} để nạp model phục vụ.
+  \item Vòng lặp nhận \texttt{user\_id}, $K$, trả danh sách gợi ý; nhập ``q'' thì dọn tài nguyên và kết thúc.
+\end{enumerate}
+\medskip
+\begin{alertblock}{Ranh giới dữ liệu}
+App nhận raw user ID từ CLI; việc ánh xạ ID, tính điểm và xếp hạng thuộc về \texttt{Recommender}.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{UML tĩnh của Service Layer}
+\centering
+\includegraphics[height=.78\textheight]{../report/service_layer/architecture/service_layer_uml.png}
+\end{frame}
+
+\begin{frame}{Các quan hệ chính trong UML}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Package và dependency}
+\begin{itemize}
+  \item Gói \texttt{experiment}: \texttt{Experiment}, \texttt{ExperimentResult}, \texttt{Result}.
+  \item Gói \texttt{serving}: \texttt{App}.
+  \item \texttt{App} tạo \texttt{Experiment} và phụ thuộc vào \texttt{Recommender}.
+\end{itemize}
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Aggregation và inheritance}
+\begin{itemize}
+  \item \texttt{Experiment} sở hữu test/validation result.
+  \item \texttt{ExperimentResult} tập hợp các \texttt{Result}.
+  \item \texttt{ExperimentResult} kế thừa \texttt{list} và kiểm tra kiểu khi \texttt{append}/\texttt{extend}.
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}

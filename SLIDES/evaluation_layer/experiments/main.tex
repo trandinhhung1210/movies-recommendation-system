@@ -1,0 +1,90 @@
+\begin{frame}{Experiment setup}
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{Protocol}
+MovieLens trong project: 100.836 ratings.\\[3mm]
+StratifiedSplit: test\_size = 0.2.\\[3mm]
+Seed = 3005; relevance threshold = 4.\\[3mm]
+Recall@10 và NDCG@10; macro-average.
+\end{block}
+\column{.49\textwidth}
+\begin{block}{MF mặc định}
+10 latent factors; 20 epochs.\\[3mm]
+Learning rate = 0.01; regularization = 0.02.\\[3mm]
+Có bias; không early stopping.\\[3mm]
+Rank toàn bộ candidates, không lấy mẫu negative.
+\end{block}
+\end{columns}
+\medskip
+\small Một lần chạy trên split cố định. Script và JSON kết quả được đính kèm để tái tạo; không dùng kết quả từ model giả lập làm benchmark.
+\end{frame}
+
+\begin{frame}{Evaluation population}
+\centering
+\begin{tikzpicture}
+\node[box,text width=3.3cm] (all) at (0,0) {100.836\\interactions};
+\node[box,text width=3.3cm] (train) at (5,1) {80.896 train\\8.948 items};
+\node[box,text width=3.3cm] (test) at (5,-1) {19.940 test thô};
+\node[box,text width=3.3cm] (known) at (10,-1) {19.103 test đã biết};
+\draw[arr] (all)--(train);\draw[arr] (all)--(test);
+\draw[arr] (test)--node[above,font=\scriptsize]{loại 837}(known);
+\end{tikzpicture}\par
+\medskip
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{610 user có test}
+8 user không có positive test còn lại; được bỏ qua khi tính metric.
+\end{block}
+\column{.49\textwidth}
+\begin{block}{602 user được chấm}
+Mỗi user đóng góp một điểm Recall và một điểm NDCG.
+\end{block}
+\end{columns}
+\footnotesize Số liệu với seed 3005. Lọc unknown diễn ra ở build(), trước khi evaluator ghi diagnostics.
+\end{frame}
+
+\begin{frame}{MF results}
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{Recall@10}
+\centering\vspace{3mm}
+{\Huge\color{royal}\textbf{0.01994}}\\[5mm]
+\small Trung bình theo user, top-10 tìm lại khoảng 1.99\% positive test items.
+\vspace{2mm}
+\end{block}
+\column{.49\textwidth}
+\begin{block}{NDCG@10}
+\centering\vspace{3mm}
+{\Huge\color{royal}\textbf{0.03189}}\\[5mm]
+\small Điểm gain có chiết khấu theo vị trí, chuẩn hóa bằng ranking lý tưởng.
+\vspace{2mm}
+\end{block}
+\end{columns}
+\medskip
+\textbf{Nhận xét:} điểm còn thấp trong protocol rank toàn catalog; cần baseline so sánh và nhiều seed để đánh giá mức cải thiện.\\[3mm]
+\small Hai metric có ý nghĩa khác nhau; không so trực tiếp 0.03189 với 0.01994 để kết luận metric nào “tốt hơn”.
+\end{frame}
+
+\begin{frame}{Validation}
+\begin{columns}[T]
+\column{.52\textwidth}
+\begin{block}{Kiểm chứng theo từng tầng}
+\scriptsize
+\begin{itemize}
+\item \textbf{Data Layer (16/16):} Đọc/lọc CSV, ánh xạ ID, \texttt{uir\_tuple}, lazy CSR, ngoại lệ \& \texttt{common.py}.
+\item \textbf{Evaluation (22/22):} Công thức Recall/NDCG, split theo seed, không overlap, result contract.
+\item \textbf{Service (15/15):} Input, retry, q/EOF, unknown user, metadata, dọn thư mục tạm.
+\end{itemize}
+\end{block}
+\begin{block}{Bộ kiểm thử đơn vị (\texttt{pytest tests/}: 61/61 đạt)}
+\scriptsize
+Bao phủ cả \textbf{Data (23/23)}, \textbf{Model (13/13)} (hội tụ SGD, cold-start, \texttt{save}/\texttt{load}), cùng Experiment \& Service.
+\end{block}
+\column{.45\textwidth}
+\textbf{Kiểm thử logic}\par
+Dùng test doubles để kiểm soát input và output mong đợi.\\[3mm]
+\textbf{Benchmark tích hợp}\par
+Dùng MF thật trên dữ liệu project; tính metric, save/load và phục vụ request.\\[3mm]
+\textcolor{royal}{Test pass chứng minh các hành vi đã kiểm tra; không chứng minh chất lượng gợi ý cao.}
+\end{columns}
+\end{frame}

@@ -1,0 +1,42 @@
+\begin{frame}{Metric classes}
+\centering
+\begin{tikzpicture}
+\node[uml,text width=8cm,font=\small] (metric) at (0,1.6) {
+\textit{\textbf{RankingMetric (ABC)}}\\\rule{8cm}{.4pt}\\
+\# \_k; + k: property; + name: property\\
+\# \_prepare(relevant, ranked\_items)\\
++ compute(gt\_pos, pd\_rank, **kwargs): float};
+\node[uml,text width=4.5cm,font=\small] (recall) at (-3,-1.2) {
+\textbf{Recall}\\\rule{4.5cm}{.4pt}\\+ name; + compute(...)};
+\node[uml,text width=4.5cm,font=\small] (ndcg) at (3,-1.2) {
+\textbf{NDCG}\\\rule{4.5cm}{.4pt}\\+ name; + compute(...)};
+\draw[inherit] (recall.north)--(metric.south west);\draw[inherit] (ndcg.north)--(metric.south east);
+\end{tikzpicture}\par
+\medskip
+\texttt{\_prepare()} dùng chung validation; mỗi lớp con chỉ định nghĩa tên và cách tính điểm.\par
+\small Property \texttt{k} chỉ đọc qua API; dấu \texttt{\_} là quy ước nội bộ của Python.
+\end{frame}
+
+\begin{frame}[fragile]{OOP strategy}
+\begin{columns}[T]
+\column{.49\textwidth}
+\small
+\textbf{Encapsulation}\\\texttt{\_k}, property \texttt{k}, validation chung.\\[3mm]
+\textbf{Abstraction}\\ABC quy định \texttt{name} và \texttt{compute()}.\\[3mm]
+\textbf{Inheritance}\\Recall/NDCG kế thừa RankingMetric; StratifiedSplit kế thừa BaseMethod.\\[3mm]
+\textbf{Polymorphism}\\Cùng lời gọi, thực thi đúng công thức lớp con.
+\column{.48\textwidth}
+\begin{block}{Trích vòng lặp trong \_evaluate()}
+{\fontsize{9}{11}\selectfont
+\begin{verbatim}
+for metric in metrics:
+    scores[metric.name] = metric.compute(
+        gt_pos=relevant,
+        pd_rank=ranking
+    )
+\end{verbatim}
+}
+\end{block}
+\small \textbf{Strategy:} truyền danh sách metric vào evaluator; mỗi metric đóng gói một cách chấm điểm. Thêm metric cùng contract không cần đổi vòng lặp này.
+\end{columns}
+\end{frame}

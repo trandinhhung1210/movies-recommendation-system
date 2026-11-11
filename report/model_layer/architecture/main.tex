@@ -1,0 +1,131 @@
+\section{Kiến trúc và luồng xử lý}
+
+Sơ đồ lớp (Class Diagram) dưới đây mô tả cấu trúc chi tiết của tầng mô hình gợi ý (\texttt{Model Layer}), thể hiện mối quan hệ giữa lớp cơ sở trừu tượng \texttt{Recommender}, giao diện mở rộng \texttt{ANNMixin}, lớp thực thi cụ thể \texttt{MF} (Matrix Factorization) và ngoại lệ \texttt{ScoreException}.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+    class/.style={
+        draw=black!75,
+        rounded corners=2pt,
+        fill=white,
+        drop shadow={opacity=0.1, shadow xshift=1.5pt, shadow yshift=-1.5pt},
+        rectangle split,
+        rectangle split parts=3,
+        rectangle split part fill={blue!8, white, white},
+        text width=6.2cm,
+        font=\scriptsize\ttfamily,
+        inner sep=3.5pt
+    },
+    mixin/.style={
+        draw=black!75,
+        rounded corners=2pt,
+        fill=white,
+        drop shadow={opacity=0.1, shadow xshift=1.5pt, shadow yshift=-1.5pt},
+        rectangle split,
+        rectangle split parts=3,
+        rectangle split part fill={orange!10, white, white},
+        text width=5.6cm,
+        font=\scriptsize\ttfamily,
+        inner sep=3.5pt
+    },
+    exception/.style={
+        draw=black!75,
+        rounded corners=2pt,
+        fill=white,
+        drop shadow={opacity=0.1, shadow xshift=1.5pt, shadow yshift=-1.5pt},
+        rectangle split,
+        rectangle split parts=2,
+        rectangle split part fill={red!8, white},
+        text width=5.6cm,
+        font=\scriptsize\ttfamily,
+        inner sep=3.5pt
+    },
+    generalization/.style={-{Triangle[open, length=7pt, width=5pt]}, line width=0.8pt},
+    realization/.style={-{Triangle[open, length=7pt, width=5pt]}, line width=0.8pt, dashed},
+    dependency/.style={-{Stealth[length=5pt]}, line width=0.7pt, dashed}
+]
+
+% 1. Recommender (Cột trái - Đã thu gọn các trường thừa để giảm chiều cao)
+\node[class] (recommender) {
+    \centering \textbf{\guillemotleft abstract\guillemotright} \\ \textbf{Recommender}
+    \nodepart{two}
+    + name : str \\
+    + trainable : bool = True \\
+    + is\_fitted : bool = False \\
+    + num\_users : int \\
+    + num\_items : int \\
+    + min\_rating : float \\
+    + max\_rating : float \\
+    + global\_mean : float \\
+    \textit{+ total\_users : int \guillemotleft property\guillemotright} \\
+    \textit{+ total\_items : int \guillemotleft property\guillemotright}
+    \nodepart{three}
+    + \_\_init\_\_(name, trainable, verbose) \\
+    + knows\_user(user\_idx: int) : bool \\
+    + knows\_item(item\_idx: int) : bool \\
+    \# \_check\_is\_fitted() : void \\
+    + fit(train\_set, val\_set=None) : self \\
+    \textit{+ score(u: int, i: int=None)* : float | ndarray} \\
+    + default\_score() : float \\
+    + rate(u: int, i: int, clipping=True) : float \\
+    + rank(u: int, item\_indices=None, k=-1) : tuple \\
+    + recommend(uid, k=-1, remove\_seen=F) : list \\
+    + save(save\_dir=None) : str \\
+    \underline{+ load(model\_path, trainable=F) : Recommender}
+};
+
+% 2. ANNMixin (Góc trên bên phải)
+\node[mixin, right=1.4cm of recommender.north east, anchor=north west] (annmixin) {
+    \centering \textbf{\guillemotleft interface / mixin\guillemotright} \\ \textbf{ANNMixin}
+    \nodepart{two}
+    + \_ann\_supported : bool = True
+    \nodepart{three}
+    \textit{+ get\_vector\_measure()* : str} \\
+    \textit{+ get\_user\_vectors()* : np.ndarray} \\
+    \textit{+ get\_item\_vectors()* : np.ndarray}
+};
+
+% 3. ScoreException (Giữa bên phải)
+\node[exception, below=0.5cm of annmixin] (scoreexception) {
+    \centering \textbf{\guillemotleft exception\guillemotright} \\ \textbf{ScoreException}
+    \nodepart{two}
+    \textit{(Ném lỗi Cold-Start khi truy vấn user/item lạ)}
+};
+
+% 4. MF (Góc dưới bên phải)
+\node[class, below=0.5cm of scoreexception, rectangle split part fill={green!8, white, white}, text width=6.6cm] (mf) {
+    \centering \textbf{MF}
+    \nodepart{two}
+    + k : int = 10 \\
+    + max\_iter : int = 20 \\
+    + learning\_rate : float = 0.01 \\
+    + lambda\_reg : float = 0.02 \\
+    + use\_bias : bool = True \\
+    + u\_factors : np.ndarray \quad \textit{// $P \in \mathbb{R}^{|U| \times k}$} \\
+    + i\_factors : np.ndarray \quad \textit{// $Q \in \mathbb{R}^{|I| \times k}$} \\
+    + u\_biases : np.ndarray \quad \textit{// $b_u \in \mathbb{R}^{|U|}$} \\
+    + i\_biases : np.ndarray \quad \textit{// $b_i \in \mathbb{R}^{|I|}$}
+    \nodepart{three}
+    + \_\_init\_\_(name="MF", k=10, max\_iter=20, ...) \\
+    \# \_init() : void \\
+    + fit(train\_set, val\_set=None) : self \\
+    \# \_fit\_sgd(train\_set, val\_set=None) : void \\
+    \# \_compute\_rmse(dataset) : float \\
+    + score(u: int, i: int=None) : float | ndarray \\
+    + get\_vector\_measure() : str \\
+    + get\_user\_vectors() : np.ndarray \\
+    + get\_item\_vectors() : np.ndarray
+};
+
+% Các đường quan hệ
+\draw[generalization] (mf.west) -- node[above, font=\scriptsize, sloped] {\textit{kế thừa}} (recommender.east |- mf.west);
+\draw[realization] (mf.east) -- ++(0.4, 0) |- node[pos=0.25, right, font=\scriptsize] {\textit{hiện thực}} (annmixin.east);
+\draw[dependency] (recommender.east |- scoreexception.west) -- node[above, font=\scriptsize] {\textit{lỗi}} (scoreexception.west);
+
+\end{tikzpicture}%
+}
+\caption{Sơ đồ lớp chi tiết của tầng Mô hình (Model Layer).}
+\label{fig:model_layer_uml}
+\end{figure}

@@ -1,0 +1,38 @@
+\begin{frame}{Vòng đời Lưu trữ Snapshot \& Quản lý Ngoại lệ}
+\begin{columns}[T]
+\column{.50\textwidth}
+\begin{block}{Persistence Lifecycle}
+\footnotesize
+\textbf{1. Snapshot qua \texttt{save(save\_dir)}:}
+\begin{itemize}
+\item Cấu trúc: \texttt{<dir>/<name>/<timestamp>.pkl}.
+\item Ghi đè \texttt{\_\_deepcopy\_\_}: Bỏ qua \texttt{ignored\_attrs = ["train\_set", "val\_set"]}.
+\item Snapshot siêu nhẹ (\textbf{$\approx 400\text{ KB}$}), chỉ lưu trọng số ($P, Q, b$) và mapping ID, tránh lãng phí RAM.
+\end{itemize}
+\smallskip
+\textbf{2. Phục hồi qua \texttt{Recommender.load()}:}
+\begin{itemize}
+\item Tự động quét và nạp file \texttt{.pkl} mới nhất.
+\item Đánh dấu \texttt{trainable=False} sẵn sàng phục vụ.
+\end{itemize}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Ma trận Xử lý Ngoại lệ \& Cold-Start}
+\footnotesize
+\begin{tabularx}{\linewidth}{>{\bfseries}l>{\raggedright\arraybackslash}X}
+\toprule
+Tình huống & Cơ chế xử lý \\
+\midrule
+Chưa \texttt{fit()} & \texttt{RuntimeError} (\texttt{\_check\_is\_fitted}) \\
+Item lạ & \texttt{ScoreException} $\to$ fallback $\mu$ \\
+User lạ & Fallback $\mu + b_i$ (theo độ phổ biến) \\
+User lạ / $k$ sai & \texttt{ValueError} (bắt bởi Service) \\
+Tham số sai & \texttt{ValueError} tại \texttt{\_\_init\_\_} \\
+\bottomrule
+\end{tabularx}
+\smallskip
+\textbf{Ghi chú kiến trúc:} \texttt{ScoreException} kế thừa trực tiếp \texttt{Exception}, chưa ghép vào cây lỗi chung của Data Layer.
+\end{block}
+\end{columns}
+\end{frame}

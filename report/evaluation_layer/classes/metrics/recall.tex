@@ -1,0 +1,51 @@
+\subsection{Độ đo Recall@K: đo mức độ tìm lại các item relevant}
+\subsubsection{Khái niệm và câu hỏi mà Recall trả lời}
+Giả sử test cho biết user thích một số phim, nhưng giao diện chỉ hiển thị tối đa K gợi ý. Recall@K đo tỷ lệ phim relevant được tìm thấy trong K vị trí đầu. Metric này phù hợp khi cần biết model đã bỏ lỡ bao nhiêu item positive trong test.
+
+Gọi $\pi_u=(i_1,\ldots,i_m)$ là ranking không trùng item và
+\[
+T_u^K=\{i_1,\ldots,i_{\min(K,m)}\}.
+\]
+Khi $R_u\ne\varnothing$, công thức là
+\[
+\boxed{\mathrm{Recall@K}(u)=\frac{|R_u\cap T_u^K|}{|R_u|}.}
+\]
+Tử số là số \emph{hit}: item vừa relevant vừa nằm trong top-K. Mẫu số là tổng số item relevant cần tìm, kể cả item nằm ngoài top-K. Nếu thay mẫu số bằng K thì câu hỏi đã chuyển sang tỷ lệ gợi ý đúng trong danh sách, tức cách định nghĩa Precision@K thường dùng khi xét K vị trí.
+
+\subsubsection{Ví dụ tính toán từng bước}
+Cho $R_u=\{A,C,F\}$, ranking $[B,A,D,C,F,E]$ và $K=3$:
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+Vị trí & Item & Relevant & Hit tích lũy\\
+\midrule
+1 & B & 0 & 0\\
+2 & A & 1 & 1\\
+3 & D & 0 & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+Chỉ A xuất hiện trong top-3, do đó $\mathrm{Recall@3}=1/3$. C và F vẫn được tính trong mẫu số vì đó là hai positive bị bỏ lỡ tại cutoff 3. Với cùng ranking:
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+K & 1 & 2 & 4 & 6\\
+\midrule
+Recall@K & 0 & $1/3$ & $2/3$ & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsubsection{Tính chất và cách diễn giải chỉ số}
+Vì $R_u\cap T_u^K\subseteq R_u$, Recall nằm trong $[0,1]$. Với relevant set và ranking cố định, tăng K chỉ mở rộng tập top-K nên Recall không giảm. Đổi thứ tự các item bên trong top-K không làm thay đổi Recall: metric quan tâm item có được tìm thấy hay không, chưa quan tâm thứ tự giữa chúng.
+
+Nếu user có nhiều positive hơn K thì Recall không thể đạt 1. Cụ thể,
+\[
+\mathrm{Recall@K}(u)\leq\min\left(1,\frac{K}{|R_u|}\right).
+\]
+Ví dụ user có 20 positive nhưng chỉ hiển thị 10 gợi ý, Recall@10 cao nhất là 0,5 dù cả 10 phim đều relevant. Đây là lý do phải xét K và số positive khi diễn giải điểm, thay vì kết luận một giá trị Recall thấp luôn có nghĩa model kém.
+
+\subsubsection{Vai trò của lớp Recall và lý do lựa chọn}
+\texttt{Recall.compute()} gọi \texttt{\_prepare()}, lấy K phần tử đầu ranking, đếm hit rồi chia cho kích thước relevant set. Nếu ranking ngắn hơn K, lớp dùng toàn bộ ranking nhưng không đổi mẫu số. Nếu relevant set rỗng, lớp báo lỗi; evaluator đã chủ động bỏ qua các user này trước khi gọi metric.
+
+Trên dữ liệu MovieLens, một user có thể có nhiều rating cao được giữ lại trong test. Recall phù hợp để đo khả năng tìm lại các positive đã quan sát này ở cutoff tương ứng với danh sách recommendation. Tuy nhiên, Recall không đo toàn bộ sở thích thực của user, vì dataset không có rating cho mọi phim. Nó cũng không phân biệt positive ở đầu hay cuối top-K; project bổ sung NDCG để đánh giá khía cạnh đó.

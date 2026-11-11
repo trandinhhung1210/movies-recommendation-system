@@ -1,0 +1,51 @@
+\begin{frame}{Batch Generators}
+\centering
+\begin{tikzpicture}[scale=0.94,transform shape]
+\node[box,text width=4.0cm] (idx) at (0,1.05) {
+  \textbf{\texttt{idx\_iter()}}\\
+  \footnotesize
+  Chia lô chỉ số $0 \dots N-1$\\
+  Hỗ trợ xáo trộn (\texttt{shuffle})
+};
+
+\node[box,text width=4.8cm] (uir) at (6.8,1.85) {
+  \textbf{\texttt{uir\_iter()}}\\
+  \footnotesize
+  Cắt lô $(u, i, r)$ point-wise\\
+  Tùy chọn nhị phân (\texttt{binary})
+};
+
+\node[box,text width=4.8cm] (uij) at (6.8,0.25) {
+  \textbf{\texttt{uij\_iter()}}\\
+  \footnotesize
+  Sinh bộ ba $(u, i^+, j^-)$ pair-wise\\
+  Phục vụ tối ưu BPR Ranking
+};
+
+\draw[arr] (idx.east) -- (uir.west);
+\draw[arr] (idx.east) -- (uij.west);
+\end{tikzpicture}
+
+\vspace{2mm}
+\begin{columns}[T]
+\column{.56\textwidth}
+\begin{block}{Cơ chế Rejection Sampling trong \texttt{uij\_iter()}}
+\footnotesize
+1. Lấy user $u$ và phim tương tác dương $i^+ \in S_u$.\\[1mm]
+2. Rút ngẫu nhiên một item $j^- \in \{0, \dots, |I|-1\}$.\\[1mm]
+3. Nếu $j^- \in \text{watched}_u \to$ rút lại (rejection loop).\\[1mm]
+4. \textbf{Biện pháp an toàn:} Nếu user đã xem toàn bộ danh mục ($\text{len} \ge |I|$), gán $j^- = -1$ để chặn vòng lặp vô tận.
+\end{block}
+
+\column{.42\textwidth}
+\begin{block}{Iterator / Generator}
+\footnotesize
+Sử dụng từ khóa \texttt{yield} của Python.\\
+Bộ nhớ bổ sung chỉ là:
+\[
+O(\text{batch\_size})
+\]
+thay vì $O(N)$, tránh tạo trước hàng triệu cặp âm gây tràn RAM.
+\end{block}
+\end{columns}
+\end{frame}

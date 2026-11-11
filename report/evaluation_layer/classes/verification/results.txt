@@ -1,0 +1,23 @@
+PASS: Recall example
+PASS: NDCG example
+PASS: Unknown test item filtered
+PASS: Shared mappings
+PASS: Training statistics
+PASS: Result contract
+PASS: Diagnostics
+PASS: Module function contract
+PASS: Unfitted model
+PASS: Empty metrics evaluate
+PASS: Empty metrics ranking_eval
+PASS: Duplicate metric names
+PASS: Invalid K
+PASS: Duplicate ranking
+PASS: Train/test overlap
+PASS: All unknown test
+PASS: No positive users
+PASS: Deterministic split
+PASS: All users retained in train
+PASS: Singleton retained in train
+PASS: Disjoint split
+PASS: Invalid test size
+22 checks passed. Synthetic data; no MF/Cornac benchmark.

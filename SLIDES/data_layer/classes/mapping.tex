@@ -1,0 +1,37 @@
+\begin{frame}{Dataset: ID Mapping}
+\begin{columns}[c]
+\column{.56\textwidth}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\footnotesize
+\begin{tabular}{cccc}
+\toprule
+Raw $(u, i, r)$ & \texttt{uid\_map} & \texttt{iid\_map} & Tuple nội bộ\\
+\midrule
+\texttt{("u1", "i1", 4.0)} & \texttt{"u1"}$\to 0$ & \texttt{"i1"}$\to 0$ & $(0, 0, 4.0)$\\
+\texttt{("u1", "i2", 3.0)} & \texttt{"u1"}$\to 0$ & \texttt{"i2"}$\to 1$ & $(0, 1, 3.0)$\\
+\texttt{("u2", "i1", 5.0)} & \texttt{"u2"}$\to 1$ & \texttt{"i1"}$\to 0$ & $(1, 0, 5.0)$\\
+\texttt{("u2", "i2", 2.0)} & \texttt{"u2"}$\to 1$ & \texttt{"i2"}$\to 1$ & $(1, 1, 2.0)$\\
+\texttt{("u3", "i3", 1.0)} & \texttt{"u3"}$\to 2$ & \texttt{"i3"}$\to 2$ & $(2, 2, 1.0)$\\
+\bottomrule
+\end{tabular}
+\column{.42\textwidth}
+\begin{block}{Mục tiêu ánh xạ}
+Mô hình MF cần chỉ số nguyên liên tục $0 \le u < |U|$ và $0 \le i < |I|$ để tra cứu ma trận trong $O(1)$.
+\end{block}
+\begin{block}{Đóng gói mảng 32-bit}
+\footnotesize
+\texttt{uir\_tuple = (}\\
+\quad\texttt{np.array(u, dtype=int32),}\\
+\quad\texttt{np.array(i, dtype=int32),}\\
+\quad\texttt{np.array(r, dtype=float32))}\\
+\textcolor{royal}{\textbf{Tiết kiệm 50\% RAM so với 64-bit.}}
+\end{block}
+\end{columns}
+
+\vspace{1.5mm}
+\begin{block}{Ánh xạ ngược $O(1)$ không tốn thêm bộ nhớ}
+\footnotesize
+Python 3.7+ bảo toàn thứ tự chèn key: \texttt{self.item\_ids[idx]} chính là Raw ID tương ứng với chỉ số nội bộ \texttt{idx}. Không cần tạo thêm từ điển ánh xạ ngược!
+\end{block}
+\end{frame}

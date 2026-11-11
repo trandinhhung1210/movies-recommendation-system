@@ -1,0 +1,45 @@
+\begin{frame}{Biểu diễn dữ liệu: Dense vs \texttt{uir\_tuple} vs SciPy CSR}
+\small Dữ liệu MovieLens: 610 users, 9.724 items, $nnz = 100.836$ tương tác ($\approx 1.70\%$ mật độ).
+\vspace{1.5mm}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Ma trận dày 2D (\texttt{np.ndarray})}
+\centering
+\begin{tikzpicture}[scale=0.76]
+\draw[draw=slate,fill=slate!10] (0,0) rectangle (4,2.4);
+\foreach \x/\y in {0.5/2, 1.2/1.8, 2.5/2.2, 0.8/0.8, 3.2/0.5, 2.1/1.2} {
+  \fill[royal] (\x,\y) circle (2.2pt);
+}
+\node[font=\tiny,text=slate] at (2,0.3) {$\approx 98.30\%$ ô rỗng (số 0)};
+\end{tikzpicture}
+
+\footnotesize
+$610 \times 9.724 \times 4\text{ bytes}$\\
+Dung lượng: {\color{red}\textbf{23.73 MB}}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Lưu trữ thưa: \texttt{uir\_tuple} \& CSR}
+\centering
+\begin{tikzpicture}[scale=0.76]
+\draw[draw=royal,fill=sky] (0,1.7) rectangle (4,2.3);
+\node[font=\scriptsize] at (2,2.0) {\texttt{data}: 100.836 giá trị};
+\draw[draw=royal,fill=sky] (0,0.95) rectangle (4,1.55);
+\node[font=\scriptsize] at (2,1.25) {\texttt{indices}: 100.836 cột};
+\draw[draw=royal,fill=sky] (0,0.2) rectangle (4,0.8);
+\node[font=\scriptsize] at (2,0.5) {\texttt{indptr}: 611 con trỏ hàng};
+\end{tikzpicture}
+
+\footnotesize
+\texttt{uir\_tuple} ($3 \times 100.836 \times 4\text{ B}$): {\color{royal}\textbf{1.21 MB}}\\
+CSR ($(2 \times 100.836 + 611) \times 4\text{ B}$): {\color{positive}\textbf{0.81 MB}}
+\end{block}
+\end{columns}
+
+\vspace{2mm}
+\begin{alertblock}{Vai trò \& Mức tiết kiệm bộ nhớ}
+\footnotesize
+\textbf{Luồng chính (\texttt{uir\_tuple} -- 1.21 MB):} Giảm $\approx 95\%$ RAM so với ma trận 2D, dùng trực tiếp cho \texttt{MF.\_fit\_sgd()} và \texttt{BaseMethod.\_evaluate()}.\\
+\textbf{Khởi tạo trễ (\texttt{csr\_matrix} -- 0.81 MB):} Chỉ cấp phát khi bật \texttt{remove\_seen=True} trong \texttt{Recommender.recommend()} để lấy phim đã xem qua \texttt{getrow(u).indices}.
+\end{alertblock}
+\end{frame}

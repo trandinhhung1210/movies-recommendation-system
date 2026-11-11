@@ -1,0 +1,85 @@
+\section{Evaluation Layer}
+\begin{frame}{Ranking}
+\small Một user có relevant set $R_u=\{A,C,F\}$; xét top-3.
+\begin{columns}[T]
+\column{.49\textwidth}
+\begin{block}{Ranking 1: B, A, D}
+\centering
+\begin{tikzpicture}[scale=1.17,transform shape]
+\moviecard{0}{0}{B}{royal}\moviecard{1.65}{0}{A}{positive}\moviecard{3.3}{0}{D}{royal}
+\node[font=\small] at (.67,1.9) {\#1};\node[font=\small] at (2.32,1.9) {\#2};\node[font=\small] at (3.97,1.9) {\#3};
+\end{tikzpicture}
+\end{block}
+\column{.49\textwidth}
+\begin{block}{Ranking 2: A, B, D}
+\centering
+\begin{tikzpicture}[scale=1.17,transform shape]
+\moviecard{0}{0}{A}{positive}\moviecard{1.65}{0}{B}{royal}\moviecard{3.3}{0}{D}{royal}
+\node[font=\small] at (.67,1.9) {\#1};\node[font=\small] at (2.32,1.9) {\#2};\node[font=\small] at (3.97,1.9) {\#3};
+\end{tikzpicture}
+\end{block}
+\end{columns}
+\medskip
+\textbf{Recall} đo mức tìm đủ phim relevant.\quad
+\textbf{NDCG} xét thêm vị trí.\\[2mm]
+\footnotesize Viền xanh lá: relevant. A--F là ký hiệu minh họa bằng poster, không phải movie ID.
+\end{frame}
+
+\begin{frame}{System flow}
+\begin{tikzpicture}
+\node[box,text width=2.4cm] (data) at (0,0) {Data Layer\\\small UIR + metadata};
+\node[box,text width=3.5cm] (eval) at (4.6,0) {Evaluation Layer\\\small split, build, fit, metrics};
+\node[box,text width=2.8cm] (model) at (9.5,0) {Model Layer\\\small score và ranking};
+\draw[arr] (data)--(eval);
+\draw[arr] (eval.north east) to[bend left=25] node[above,font=\scriptsize]{fit(train), rank()} (model.north west);
+\draw[arr] (model.south west) to[bend left=25] node[below,font=\scriptsize]{ranking + scores} (eval.south east);
+\node[box,text width=3.5cm] (service) at (4.6,-2.3) {Service Layer\\\small App.run(): phục vụ top-K};
+\draw[arr] (model.south) |- (service.east);
+\draw[arr] (data.south) |- node[pos=.8,below,font=\scriptsize]{metadata} (service.west);
+\end{tikzpicture}
+\begin{block}{Vai trò của từng layer}
+\textbf{Evaluation:} danh sách gợi ý có chất lượng ra sao?\\
+\textbf{Service:} người dùng nhận được danh sách đó như thế nào?
+\end{block}
+\end{frame}
+
+\begin{frame}{Split architecture}
+\begin{columns}[c]
+\column{.55\textwidth}
+\centering
+\begin{tikzpicture}
+\node[uml,text width=6.2cm,font=\footnotesize] (base) at (0,1) {
+\textbf{BaseMethod}\\\rule{6.2cm}{.4pt}\\
+train\_set, test\_set: Dataset\\rating\_threshold; diagnostics\\\rule{6.2cm}{.4pt}\\
++ build(train\_data, test\_data, ...)\\
++ evaluate(model, metrics, ...): tuple\\
+\# \_evaluate(model, train\_set, test\_set, metrics)};
+\node[uml,text width=6.2cm,font=\footnotesize,below=9mm of base] (split) {
+\textbf{StratifiedSplit}\\\rule{6.2cm}{.4pt}\\
+\# \_test\_size; \# \_seed\\+ split(interactions): tuple};
+\draw[inherit] (split)--(base);
+\end{tikzpicture}
+\column{.41\textwidth}
+\textbf{Khi khởi tạo StratifiedSplit}\par\medskip
+1. Gom và chia interaction theo user.\\[3mm]
+2. Gọi \texttt{build()} kế thừa để tạo Dataset.\\[3mm]
+3. Experiment gọi \texttt{evaluate()} kế thừa để fit và chấm model.
+\par\medskip
+\textcolor{royal}{Tách cách chia dữ liệu khỏi logic đánh giá dùng chung.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Build dataset}
+\begin{tikzpicture}
+\node[box,text width=2.8cm] (raw) at (0,0) {UIR records\\\small (user, item, rating)};
+\node[box,text width=3.2cm] (validate) at (4.4,0) {Validate\\\small đúng cấu trúc, không trùng, không overlap};
+\node[box,text width=3.2cm] (train) at (9,0) {Train Dataset\\\small from\_uir(train)};
+\node[box,text width=3.2cm] (test) at (9,-2.2) {Test Dataset\\\small dùng chung uid\_map, iid\_map};
+\node[align=left,text width=6cm,font=\small] at (2,-2.2) {\textbf{Ví dụ mapping từ train}\\user ``1'' $\mapsto 0$, item ``10'' $\mapsto 0$.\\Test chỉ giữ user và item có trong mapping.};
+\draw[arr] (raw)--(validate);\draw[arr] (validate)--(train);\draw[arr] (train)--(test);
+\end{tikzpicture}
+\begin{block}{Vì sao không build test độc lập?}
+Cùng một raw ID phải có cùng index ở model, train và test.\\
+\small build() cũng bổ sung min\_rating, max\_rating, global\_mean trên train\_set để model sử dụng.
+\end{block}
+\end{frame}

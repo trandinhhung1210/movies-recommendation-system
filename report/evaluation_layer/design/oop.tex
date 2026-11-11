@@ -1,0 +1,20 @@
+\subsection{Áp dụng Lập trình Hướng đối tượng (OOP)}
+\subsubsection{Tính Đóng Gói (Encapsulation)}
+\texttt{RankingMetric} lưu cutoff trong \texttt{\_k} và cung cấp property \texttt{k} chỉ đọc. Caller lấy K qua giao diện của object; việc kiểm tra K là số nguyên dương được tập trung trong constructor thay vì lặp lại ở Recall và NDCG. \texttt{StratifiedSplit} tương tự lưu cấu hình trong \texttt{\_test\_size} và \texttt{\_seed}.
+
+Các method \texttt{\_validate\_records()}, \texttt{\_validate\_metrics()} và \texttt{\_prepare()} tập trung logic kiểm tra để những bước xử lý chính làm việc trên input đã thỏa điều kiện. Trong Python, dấu gạch dưới là quy ước về thành phần nội bộ, không phải cơ chế cấm truy cập tuyệt đối. Một số trạng thái của \texttt{BaseMethod}, như \texttt{train\_set}, vẫn được public để các tầng khác dùng theo giao diện của project.
+
+\subsubsection{Tính Trừu Tượng (Abstraction)}
+\texttt{RankingMetric} kế thừa \texttt{ABC} và đánh dấu \texttt{name}, \texttt{compute()} là abstract. Giao diện chung mô tả metric cần cung cấp gì, trong khi công thức cụ thể nằm ở lớp con. Một metric chưa triển khai đủ abstract member không thể được khởi tạo.
+
+Evaluator chỉ cần biết rằng metric nhận relevant set cùng ranking và trả một số. Nó không cần biết Recall dùng phép đếm hit hay NDCG dùng logarithmic discount. Ở ranh giới với model, evaluator gọi \texttt{fit()} và \texttt{rank()} mà không can thiệp vào cách MF cập nhật tham số. Riêng \texttt{BaseMethod} là lớp cơ sở cụ thể, không phải abstract class; tên ``Base'' không tự tạo tính trừu tượng trong Python.
+
+\subsubsection{Tính Kế Thừa (Inheritance)}
+\texttt{Recall} và \texttt{NDCG} kế thừa constructor, property K và \texttt{\_prepare()} từ \texttt{RankingMetric}. Hai lớp chỉ cần định nghĩa tên và công thức tương ứng, tránh lặp kiểm tra input. Khi thay đổi quy tắc kiểm tra K, chỉ cần sửa ở lớp cha.
+
+\texttt{StratifiedSplit} kế thừa cấu hình chung, \texttt{build()} và \texttt{evaluate()} từ \texttt{BaseMethod}, đồng thời bổ sung \texttt{split()}. Phần được tái sử dụng là cách chuẩn bị Dataset và chạy đánh giá; phần riêng của lớp con là chính sách chia interaction. Đây cũng là lý do \texttt{split()} không trực tiếp chứa công thức metric hoặc logic huấn luyện model.
+
+\subsubsection{Tính Đa Hình (Polymorphism)}
+Trong vòng lặp đánh giá, cùng lời gọi \texttt{metric.compute(gt\_pos, pd\_rank)} được thực thi trên các object khác nhau. Với object Recall, kết quả là tỷ lệ hit; với object NDCG, kết quả là DCG đã chuẩn hóa. Evaluator không dùng chuỗi \texttt{if} để chọn công thức theo tên metric.
+
+Ví dụ danh sách \texttt{[Recall(10), NDCG(10)]} có thể được thay bằng các object khác cùng kế thừa \texttt{RankingMetric}. Nếu metric mới tuân thủ giao diện, nhận cùng loại input và có tên duy nhất, vòng lặp evaluator không phải sửa. Khả năng mở rộng này áp dụng cho ranking metric tương thích với protocol hiện tại; nó không tự bao gồm rating metric có input khác.

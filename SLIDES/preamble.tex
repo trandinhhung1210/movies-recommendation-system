@@ -1,0 +1,70 @@
+% XeLaTeX; bố cục và bảng màu theo template Adapter_Bloxorz.
+\usepackage{fontspec}
+\IfFontExistsTF{TeX Gyre Heros}{\setsansfont{TeX Gyre Heros}}{\setsansfont{Latin Modern Sans}}
+\setmainfont{Latin Modern Roman}
+\setmonofont{Latin Modern Mono}
+\usepackage{amsmath,booktabs,graphicx,tabularx,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\definecolor{navy}{HTML}{151515}
+\definecolor{royal}{HTML}{0C23A0}
+\definecolor{footerleft}{HTML}{061150}
+\definecolor{footermid}{HTML}{091A78}
+\definecolor{blue}{HTML}{0C23A0}
+\definecolor{sky}{HTML}{EBEEF9}
+\definecolor{aqua}{HTML}{0C23A0}
+\definecolor{mint}{HTML}{EEF2FA}
+\definecolor{amber}{HTML}{EAA34C}
+\definecolor{peach}{HTML}{F7F0F0}
+\definecolor{red}{HTML}{BF4C49}
+\definecolor{mist}{HTML}{F7F9FD}
+\definecolor{slate}{HTML}{555555}
+\definecolor{linegray}{HTML}{CFD8EB}
+\definecolor{hcmusblue}{RGB}{12,35,160}
+\definecolor{cambridgeRed}{rgb}{0.6,0,0}
+\definecolor{cambridgeFrame}{rgb}{0.75,0.25,0.25}
+\usetheme{Madrid}
+\usecolortheme[named=hcmusblue]{structure}
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamersize{text margin left=7.5mm,text margin right=7.5mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{enumerate items}[ball]
+\setbeamertemplate{footline}
+{
+  \leavevmode%
+  \hbox{%
+  % Bên trái: Căn trái và cách lề một chút
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.75ex,dp=1.25ex,left]{author in head/foot}%
+  \fontsize{6}{8}\selectfont
+    \hspace*{2ex}CSC10003 - Phương pháp lập trình hướng đối tượng
+  \end{beamercolorbox}%
+  % Ở giữa: Căn giữa, Tên Topic
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.75ex,dp=1.25ex,center]{title in head/foot}%
+  \fontsize{6}{8}\selectfont
+    Recommendation System
+  \end{beamercolorbox}%
+  % Bên phải: Căn phải, Page [trang hiện tại]/tổng số page
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.75ex,dp=1.25ex,right]{date in head/foot}%
+  \fontsize{6}{8}\selectfont
+    Page \insertframenumber{} / \inserttotalframenumber\hspace*{2ex}
+  \end{beamercolorbox}}%
+  \vskip0pt%
+}
+
+
+\colorlet{teal}{royal}
+\tikzset{box/.style={draw=royal,fill=sky,rounded corners=2mm,align=center,minimum height=10mm,text width=32mm,font=\small},arr/.style={-{Stealth[length=2.3mm]},thick,royal},inherit/.style={-{Triangle[open,length=3mm]},thick,royal}}
+\title{Object-Oriented Recommendation System}
+\author{Nguyễn Quốc Thái -- 25122015}
+\date{}
+
+% Thẻ poster minh họa; màu xanh lá chỉ item relevant.
+\definecolor{positive}{HTML}{217A59}
+\newcommand{\moviecard}[4]{%
+\begin{scope}[shift={(#1,#2)}]
+\fill[white,rounded corners=1mm] (0,0) rectangle (1.35,1.65);
+\node[inner sep=0,anchor=south] at (.675,.31) {\includegraphics[width=1.27cm,height=1.29cm,keepaspectratio]{evaluation_layer/architecture/figures/posters/#3.jpg}};
+\fill[#4] (0,0) rectangle (1.35,.28);
+\node[font=\scriptsize\bfseries,text=white] at (.675,.14) {Phim #3};
+\draw[rounded corners=1mm,draw=#4,line width=1.1pt] (0,0) rectangle (1.35,1.65);
+\end{scope}}
+\tikzset{uml/.style={draw=royal,fill=white,rectangle,align=left,inner sep=3mm,font=\small}}

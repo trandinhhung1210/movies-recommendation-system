@@ -1,0 +1,37 @@
+{
+  "seed": 3005,
+  "test_size": 0.2,
+  "threshold": 4,
+  "k": 10,
+  "factors": 10,
+  "epochs": 20,
+  "learning_rate": 0.01,
+  "regularization": 0.02,
+  "use_bias": true,
+  "ratings": 100836,
+  "users": 610,
+  "train_items": 8948,
+  "train": 80896,
+  "test_raw": 19940,
+  "test_known": 19103,
+  "metrics": {
+    "Recall@10": 0.019943236339065345,
+    "NDCG@10": 0.031889340305632466
+  },
+  "diagnostics": {
+    "test_users": 610,
+    "evaluated_users": 602,
+    "skipped_unknown_users": 0,
+    "skipped_no_positive_users": 8,
+    "unknown_item_interactions": 0
+  },
+  "fit_and_evaluate_seconds": 10.126946765999946,
+  "service_output": [
+    "\nGợi ý từ MF cho user 1:",
+    "1. Lawrence of Arabia (1962)",
+    "2. Boondock Saints, The (2000)",
+    "3. Shawshank Redemption, The (1994)",
+    "4. Yojimbo (1961)",
+    "5. Touch of Evil (1958)"
+  ]
+}

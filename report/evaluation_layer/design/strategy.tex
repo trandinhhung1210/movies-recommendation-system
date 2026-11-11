@@ -1,0 +1,20 @@
+\subsection{Các Mẫu Thiết Kế (Design Patterns) trong tầng Đánh giá}
+\subsubsection{Mẫu thiết kế Chiến lược (Strategy Pattern) cho các độ đo RankingMetric}
+Các metric được tổ chức theo ý tưởng \emph{Strategy}: tách những cách tính điểm khác nhau thành các object có chung giao diện và truyền chúng vào nơi cần sử dụng. Trong thiết kế này:
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Vai trò & Thành phần trong project\\
+\midrule
+Strategy interface & \texttt{RankingMetric}, với \texttt{compute()} và \texttt{name}.\\
+Concrete strategies & \texttt{Recall} và \texttt{NDCG}, mỗi lớp định nghĩa một công thức.\\
+Context & \texttt{BaseMethod.\_evaluate()}, cung cấp relevant set và ranking.\\
+Client & Caller cấu hình danh sách metric và truyền vào \texttt{evaluate()}, thường thông qua \texttt{Experiment}.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Khác ví dụ Strategy chỉ chọn một thuật toán tại một thời điểm, evaluator của project nhận một danh sách strategy và áp dụng lần lượt để thu nhiều góc nhìn trên cùng ranking. Metric được truyền vào khi chạy; \texttt{BaseMethod} không sở hữu cố định một Recall hay NDCG bên trong constructor.
+
+Cách tổ chức này phù hợp vì công thức là phần có thể thay đổi hoặc mở rộng, trong khi việc lấy candidate, gọi model và gom kết quả vẫn giữ nguyên. Nó cũng cho phép kiểm thử Recall/NDCG bằng relevant set và ranking nhỏ mà không cần train MF. Đổi lại, tất cả strategy phải thống nhất contract: cùng quy tắc relevant, input hợp lệ, loại kết quả và tên metric duy nhất.
+
+Quan hệ \texttt{StratifiedSplit}--\texttt{BaseMethod} chủ yếu phục vụ tái sử dụng bằng inheritance. Không cần xem riêng quan hệ này là Strategy: phương pháp chia hiện tại được cài trực tiếp trong lớp con, không phải một object splitter độc lập được inject vào \texttt{BaseMethod}. Nhờ phân biệt hai cơ chế, thiết kế phản ánh đúng code thay vì gán thêm pattern không có trong triển khai.

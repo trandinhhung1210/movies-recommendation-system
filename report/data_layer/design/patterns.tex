@@ -1,0 +1,53 @@
+\subsection{Các Mẫu Thiết Kế trong tầng Dữ liệu}
+Theo danh mục các mẫu thiết kế chuẩn của \emph{Gang of Four (GoF)} (hệ thống hóa trên \emph{Refactoring.Guru}), tầng Dữ liệu tập trung áp dụng 5 mẫu thiết kế chính thuộc ba nhóm \emph{Creational}, \emph{Structural} và \emph{Behavioral}:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{p{3.0cm}p{4.3cm}X}
+\toprule
+Mẫu thiết kế (Nhóm) & Thành phần cài đặt & Vai trò chính trong tầng Dữ liệu\\
+\midrule
+Factory Method \newline \emph{(Creational)} & \texttt{Dataset.from\_uir()} & Tạo \texttt{Dataset} từ dữ liệu thô, tách biệt khỏi \texttt{\_\_init\_\_()}\\
+Singleton \newline \emph{(Creational)} & \texttt{np.random.mtrand.\_rand}, module Python & Dùng chung bộ sinh ngẫu nhiên mặc định và điểm nạp module duy nhất\\
+Facade \newline \emph{(Structural)} & \texttt{movielens.load\_feedback()}, \newline \texttt{movielens.load\_movies()} & Che giấu chi tiết \texttt{Reader}, tham số định dạng và xử lý CSV\\
+Proxy (Virtual Proxy) \newline \emph{(Structural)} & \texttt{Dataset.csr\_matrix}, \texttt{Dataset.user\_data} & Khởi tạo trễ các cấu trúc nặng ở lần truy cập đầu tiên và lưu đệm\\
+Iterator \newline \emph{(Behavioral)} & \texttt{idx\_iter()}, \texttt{uir\_iter()}, \texttt{uij\_iter()} & Duyệt và sinh từng lô dữ liệu qua \texttt{yield}, tối ưu bộ nhớ\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsubsection{Factory Method (\texttt{Dataset.from\_uir})}
+Phương thức lớp \texttt{@classmethod Dataset.from\_uir(cls, data, seed=None)} đóng vai trò \emph{Factory Method} (biến thể \emph{alternative constructor} trong Python), tách khỏi constructor \texttt{Dataset.\_\_init\_\_()}:
+\begin{itemize}
+\item \texttt{Dataset.from\_uir(cls, data, seed)}: Nhận danh sách tương tác thô \texttt{[(uid, iid, rating), ...]}, tự xây dựng bảng ánh xạ \texttt{uid\_map}, \texttt{iid\_map}, đóng gói mảng NumPy 32-bit \texttt{uir\_tuple} rồi gọi \texttt{cls(...)} để hỗ trợ kế thừa lớp con.
+\item \texttt{Dataset.\_\_init\_\_(...)}: Nhận trực tiếp các bảng ánh xạ và \texttt{uir\_tuple} đã có sẵn từ bên ngoài.
+\end{itemize}
+Trong \texttt{BaseMethod.build()}, \texttt{train\_set} được tạo qua \texttt{Dataset.from\_uir()}, còn \texttt{test\_set} dùng lại \texttt{uid\_map}, \texttt{iid\_map} của \texttt{train\_set} thông qua \texttt{Dataset(...)} để tránh lệch chỉ số nội bộ giữa hai tập dữ liệu.
+
+\subsubsection{Singleton (\texttt{common.get\_rng} và Module Singleton)}
+Mẫu \emph{Singleton} được sử dụng tại những thành phần chia sẻ trạng thái dùng chung trên toàn tiến trình:
+\begin{itemize}
+\item Khi không truyền \texttt{seed} (\texttt{seed=None}), hàm \texttt{common.get\_rng(None)} trả về \texttt{np.random.mtrand.\_rand} --- thực thể \texttt{RandomState} \emph{Singleton} toàn cục của NumPy; khi cần tái lập kết quả, truyền số nguyên \texttt{seed} sẽ tạo một \texttt{RandomState(seed)} độc lập.
+\item Các module không trạng thái riêng như \texttt{implement.datasets.movielens} và \texttt{implement.utils.common} hoạt động theo cơ chế \emph{Module Singleton} của Python (chỉ nạp một lần trong \texttt{sys.modules}).
+\end{itemize}
+Ngược lại, \texttt{Dataset} và \texttt{Reader} không dùng Singleton để hệ thống có thể khởi tạo đồng thời nhiều tập dữ liệu (\texttt{train\_set}, \texttt{test\_set}) và nhiều cấu hình lọc khác nhau.
+
+\subsubsection{Facade (module \texttt{movielens})}
+Module \texttt{implement/datasets/movielens.py} đóng vai trò lớp \emph{Facade} cung cấp hai hàm giao diện đơn giản là \texttt{load\_feedback()} và \texttt{load\_movies()}. Lớp mặt tiền này che giấu toàn bộ chi tiết khởi tạo \texttt{Reader}, xác thực định dạng \texttt{"UIR"}, thiết lập \texttt{sep=','}, \texttt{skip\_line=1}, cũng như việc đọc CSV có dấu ngoặc kép bằng \texttt{pandas.read\_csv()} và ép kiểu \texttt{movieId} sang \texttt{str}, giúp \texttt{main.py} và \texttt{compare.py} nạp dữ liệu chỉ bằng một lời gọi ngắn gọn.
+
+\subsubsection{Proxy --- Virtual Proxy (\texttt{Dataset.csr\_matrix} và \texttt{Dataset.user\_data})}
+Hai thuộc tính \texttt{csr\_matrix} và \texttt{user\_data} trong \texttt{Dataset} cài đặt mẫu \emph{Virtual Proxy} thông qua \texttt{@property} và cơ chế \emph{Lazy Initialization}:
+\begin{lstlisting}
+@property
+def csr_matrix(self):
+    if not hasattr(self, "_csr_matrix") or self._csr_matrix is None:
+        self._csr_matrix = csr_matrix(
+            (self.uir_tuple[2], (self.uir_tuple[0], self.uir_tuple[1])),
+            shape=(self.num_users, self.num_items),
+            dtype=np.float32
+        )
+    return self._csr_matrix
+\end{lstlisting}
+Các cấu trúc nặng này chỉ được dựng khi thực sự có lời gọi (như \texttt{Recommender.recommend(..., remove\_seen=True)} truy cập \texttt{csr\_matrix}, hoặc các giao diện mở rộng truy cập \texttt{user\_data}), sau đó lưu đệm vào \texttt{\_csr\_matrix} / \texttt{\_user\_data} để những lần đọc kế tiếp đạt độ phức tạp $O(1)$. Do đó, trong các kịch bản chỉ sử dụng \texttt{uir\_tuple} --- chẳng hạn luồng mặc định của \texttt{main.py} (\texttt{remove\_seen=False}), \texttt{compare.py}, hay trên đối tượng \texttt{test\_set} --- \texttt{csr\_matrix} và \texttt{user\_data} không hề được khởi tạo, giúp tránh chi phí tính toán và cấp phát bộ nhớ RAM cho những cấu trúc chưa dùng tới.
+
+\subsubsection{Iterator (\texttt{idx\_iter}, \texttt{uir\_iter}, \texttt{uij\_iter})}
+Ba phương thức \texttt{idx\_iter()}, \texttt{uir\_iter()} và \texttt{uij\_iter()} trong \texttt{Dataset} cài đặt mẫu \emph{Iterator} bằng cơ chế \emph{generator} (\texttt{yield}) của Python. Các phương thức này được cài đặt sẵn và kiểm thử trong \texttt{tests/test\_dataset.py} như giao diện mở rộng cho các mô hình học theo lô về sau, giúp duyệt dữ liệu với bộ nhớ phụ chỉ $O(\text{\texttt{batch\_size}})$ thay vì cấp phát trước toàn bộ các lô ($O(\mathrm{nnz})$).

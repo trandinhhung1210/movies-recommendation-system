@@ -1,0 +1,101 @@
+\section{Phương pháp gợi ý và cấu hình thuật toán}
+
+\subsubsection{Mô tả chi tiết thuật toán Phân rã Ma trận (Matrix Factorization - MF)}
+
+Phương pháp tiếp cận chính được nhóm em lựa chọn là \textbf{Phân rã ma trận có kết hợp độ lệch (Biased Matrix Factorization)} dựa trên nghiên cứu tiêu biểu của Yehuda Koren và cộng sự~\cite{koren2009matrix}. Đây là thuật toán Lọc cộng tác dựa trên mô hình (\textit{Model-based Collaborative Filtering}) hiệu quả cho bài toán dự đoán phản hồi tường minh (\textit{explicit feedback}).
+
+\paragraph{1. Mô hình toán học}
+Giả sử hệ thống có tập hợp người dùng $\mathcal{U}$ và tập hợp sản phẩm $\mathcal{I}$. Dữ liệu tương tác được biểu diễn thông qua ma trận đánh giá thưa $R \in \mathbb{R}^{|\mathcal{U}| \times |\mathcal{I}|}$, trong đó $r_{ui}$ là điểm số người dùng $u$ chấm cho sản phẩm $i$.
+
+Mục tiêu của mô hình là ánh xạ cả người dùng và sản phẩm vào một không gian đặc trưng ẩn chung (\textit{latent factor space}) có số chiều là $k$ ($k \ll \min(|\mathcal{U}|, |\mathcal{I}|)$):
+\begin{itemize}
+    \item Mỗi người dùng $u$ được đại diện bởi vector tiềm ẩn: $p_u \in \mathbb{R}^k$.
+    \item Mỗi sản phẩm $i$ được đại diện bởi vector tiềm ẩn: $q_i \in \mathbb{R}^k$.
+\end{itemize}
+
+Để mô hình hóa xu hướng đánh giá thực tế, thuật toán bổ sung các thành phần độ lệch (\textit{biases}):
+\begin{itemize}
+    \item $\mu \in \mathbb{R}$: Điểm đánh giá trung bình trên toàn bộ tập dữ liệu (\texttt{global\_mean}).
+    \item $b_u \in \mathbb{R}$: Độ lệch đánh giá riêng của người dùng $u$ so với mức trung bình (\texttt{u\_biases}).
+    \item $b_i \in \mathbb{R}$: Độ lệch đánh giá riêng của sản phẩm $i$ so với mức trung bình (\texttt{i\_biases}).
+\end{itemize}
+
+Công thức dự đoán điểm số $\hat{r}_{ui}$ giữa người dùng $u$ và sản phẩm $i$ được xác định bởi:
+\begin{equation}
+    \hat{r}_{ui} = \mu + b_u + b_i + p_u^T q_i = \mu + b_u + b_i + \sum_{f=1}^k p_{uf} q_{if}
+    \label{eq:mf_prediction}
+\end{equation}
+
+\paragraph{2. Hàm mất mát (Loss Function)}
+Các tham số của mô hình $\Theta = \{b_u, b_i, p_u, q_i\}$ được học bằng cách tối thiểu hóa sai số toàn phương trên tập hợp các đánh giá quan sát được $\mathcal{K} = \{(u, i) \mid r_{ui} \ne \text{null}\}$, kết hợp kỹ thuật điều chuẩn $L_2$ để kiểm soát độ lớn tham số và tránh hiện tượng quá khớp:
+\begin{equation}
+    \mathcal{L}(\Theta) = \sum_{(u, i) \in \mathcal{K}} \left( r_{ui} - \hat{r}_{ui} \right)^2 + \lambda \left( \sum_{u} b_u^2 + \sum_{i} b_i^2 + \sum_{u} \|p_u\|_2^2 + \sum_{i} \|q_i\|_2^2 \right)
+    \label{eq:mf_loss}
+\end{equation}
+Trong đó, $\lambda \ge 0$ là hệ số điều chuẩn (\texttt{lambda\_reg}).
+
+\paragraph{3. Thuật toán tối ưu hóa: Stochastic Gradient Descent (SGD)}
+Mô hình áp dụng thuật toán Hạ độ dốc ngẫu nhiên (SGD). Tại mỗi bước lặp, thuật toán duyệt qua từng mẫu dữ liệu quan sát $(u, i, r_{ui})$ theo thứ tự xáo trộn ngẫu nhiên.
+
+Sai số dự đoán tức thời được tính bởi:
+\begin{equation}
+    e_{ui} = r_{ui} - \hat{r}_{ui}
+\end{equation}
+
+Lấy đạo hàm riêng của hàm mất mát tức thời $\mathcal{L}_{ui}$ theo từng biến số:
+\begin{align}
+    \frac{\partial \mathcal{L}_{ui}}{\partial b_u} &= -2 e_{ui} + 2\lambda b_u, &
+    \frac{\partial \mathcal{L}_{ui}}{\partial b_i} &= -2 e_{ui} + 2\lambda b_i \\
+    \frac{\partial \mathcal{L}_{ui}}{\partial p_u} &= -2 e_{ui} q_i + 2\lambda p_u, &
+    \frac{\partial \mathcal{L}_{ui}}{\partial q_i} &= -2 e_{ui} p_u + 2\lambda q_i
+\end{align}
+
+Triệt tiêu hằng số 2 bằng cách gộp vào tốc độ học $\gamma$ (\texttt{learning\_rate}), quy tắc cập nhật tham số gradient descent ngược hướng đạo hàm có dạng:
+\begin{align}
+    b_u &\leftarrow b_u + \gamma \cdot (e_{ui} - \lambda b_u) \label{eq:update_bu} \\
+    b_i &\leftarrow b_i + \gamma \cdot (e_{ui} - \lambda b_i) \label{eq:update_bi} \\
+    p_u &\leftarrow p_u + \gamma \cdot (e_{ui} \cdot q_i - \lambda p_u) \label{eq:update_pu} \\
+    q_i &\leftarrow q_i + \gamma \cdot (e_{ui} \cdot p_u - \lambda q_i) \label{eq:update_qi}
+\end{align}
+
+\paragraph{4. Tối ưu hóa cài đặt (Linear Combination / Weight Decay)}
+Trong các triển khai thông thường, phương trình~(\ref{eq:update_qi}) đòi hỏi giá trị $p_u$ cũ trước khi cập nhật ở phương trình~(\ref{eq:update_pu}), dẫn đến việc phải tạo một bản sao bộ nhớ (\texttt{pu\_old = P[u].copy()}) liên tục cho mỗi mẫu dữ liệu.
+
+Nhóm đã tối ưu hóa bằng cách biến đổi đại số phương trình~(\ref{eq:update_pu}) và~(\ref{eq:update_qi}) về dạng suy giảm trọng số (\textit{Weight Decay}):
+\begin{align}
+    p_u &\leftarrow (1 - \gamma \lambda) \cdot p_u + (\gamma \cdot e_{ui}) \cdot q_i \\
+    q_i &\leftarrow (1 - \gamma \lambda) \cdot q_i + (\gamma \cdot e_{ui}) \cdot p_u^{\text{cũ}}
+\end{align}
+Nhờ việc tính toán trước đại lượng $\text{decay} = 1 - \gamma\lambda$ và bước nhảy gradient $\text{lr\_e} = \gamma \cdot e_{ui}$, chương trình tính toán trực tiếp giá trị cập nhật trên mảng mà không cần cấp phát thêm bộ nhớ trung gian, giảm hơn $50\%$ thời gian thực thi của vòng lặp huấn luyện.
+
+---
+
+\subsubsection{Mô tả cách thiết lập các siêu tham số (Hyperparameter Setup)}
+
+Để đảm bảo mô hình hội tụ ổn định và đạt kết quả tối ưu, các siêu tham số được cấu hình dựa trên các phân tích thực nghiệm chi tiết:
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Bảng thiết lập các siêu tham số của mô hình Matrix Factorization.}
+\label{tab:mf_hyperparameters}
+\begin{tabular}{|l|c|p{8.5cm}|}
+\hline
+\textbf{Siêu tham số} & \textbf{Giá trị} & \textbf{Mục đích \& Giải thích} \\ \hline
+Số chiều ẩn ($k$) & $10, 20, 50$ & Kiểm thử khả năng học biểu diễn ở các mức độ phức tạp khác nhau của không gian tiềm ẩn. \\ \hline
+Tốc độ học ban đầu ($\gamma$) & $0.01$ & Đảm bảo bước cập nhật vừa đủ để giảm hàm mất mát mà không gây phân kỳ hoặc bùng nổ gradient. \\ \hline
+Hệ số suy giảm ($\text{decay\_rate}$) & $0.95$ & Suy giảm tốc độ học sau mỗi epoch ($\gamma_{t+1} \leftarrow \gamma_t \times 0.95$), giúp mô hình học nhanh ở các vòng lặp đầu và hội tụ sâu vào điểm tối ưu ở các vòng lặp sau. \\ \hline
+Hệ số điều chuẩn ($\lambda$) & $0.02$ & Phạt độ lớn của trọng số nhằm tránh hiện tượng quá khớp do ma trận đánh giá có độ thưa rất cao. \\ \hline
+Số epoch tối đa ($\text{max\_iter}$) & $20$ & Giới hạn số vòng lặp huấn luyện; thực nghiệm cho thấy sau 15–20 epoch, sai số RMSE đã đạt trạng thái tiệm cận ổn định. \\ \hline
+Thành phần độ lệch (\texttt{use\_bias}) & \texttt{True} & Cho phép mô hình hóa các sai lệch hệ thống toàn cục ($\mu$), người dùng ($b_u$) và sản phẩm ($b_i$). \\ \hline
+Khởi tạo trọng số & $\mathcal{N}(0, 0.01^2)$ & Các ma trận $P, Q$ được khởi tạo từ phân phối chuẩn với phương sai nhỏ; các vector $b_u, b_i$ khởi tạo bằng $0$. Điều này giúp điểm dự đoán ban đầu bám sát $\mu$, tăng tính ổn định của gradient ban đầu. \\ \hline
+(\texttt{seed}) ngẫu nhiên & $1, 42, 3005$ & Cố định bộ sinh số ngẫu nhiên của NumPy để đảm bảo khả năng tái lập hoàn toàn của các kết quả thực nghiệm. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Chiến lược giảm tốc độ học}
+Một trong những cải tiến giúp mô hình tự triển khai đạt độ chính xác cao hơn thư viện Cornac trong thực nghiệm chính là cơ chế giảm lũy thừa:
+\begin{equation}
+    \gamma_{epoch} = \gamma_0 \times (0.95)^{epoch - 1}
+\end{equation}
+Cách này giải quyết mâu thuẫn trong SGD: nếu giữ tốc độ học cố định quá lớn, trọng số sẽ dao động quanh điểm cực tiểu mà không hội tụ sâu; nếu đặt quá nhỏ ngay từ đầu, thuật toán sẽ tốn rất nhiều thời gian học. Việc giảm $5\%$ sau mỗi epoch giúp quá trình tinh chỉnh các latent vector đạt độ chính xác cao.

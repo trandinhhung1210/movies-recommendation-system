@@ -1,0 +1,64 @@
+\subsection{Lớp Reader và Module MovieLens: đọc và lọc sơ bộ dữ liệu thô}
+\subsubsection{Vai trò và trách nhiệm}
+Lớp \texttt{Reader} (\texttt{implement/data/reader.py}) chịu trách nhiệm duy nhất cho việc giao tiếp I/O với hệ thống tệp tin trên đĩa cứng, phân tích cú pháp từng dòng văn bản (CSV/TSV), kiểm tra tính hợp lệ của bản ghi và thực hiện lọc sơ bộ. Đi kèm với \texttt{Reader} là module \texttt{movielens} (\texttt{implement/datasets/movielens.py}), đóng vai trò là bộ nạp chuyên biệt \emph{dataset loader} cấu hình sẵn đường dẫn và tham số định dạng cho MovieLens.
+
+\subsubsection{Các thuộc tính cấu hình của Reader}
+Khi khởi tạo \texttt{Reader(min\_user\_freq=1, min\_item\_freq=1, bin\_threshold=None, encoding="utf-8", errors=None)}, đối tượng lưu trữ 5 tham số điều khiển quá trình tiền xử lý:
+\begin{itemize}
+\item \texttt{min\_user\_freq} và \texttt{min\_item\_freq}: Ngưỡng số tương tác tối thiểu để một người dùng hoặc một bộ phim được giữ lại. Hai giá trị này được chuẩn hóa qua hàm $\max(1, \text{freq})$ ngay trong constructor để đảm bảo ngưỡng luôn là số nguyên dương $\ge 1$.
+\item \texttt{bin\_threshold}: Ngưỡng điểm thực ($\tau_b \in \mathbb{R}$ hoặc \texttt{None}) để chuyển đổi điểm đánh giá tường minh sang phản hồi nhị phân.
+\item \texttt{encoding} và \texttt{errors}: Bảng mã ký tự (mặc định \texttt{"utf-8"}) và chế độ xử lý lỗi giải mã khi đọc tệp văn bản.
+\end{itemize}
+
+\subsubsection{Cơ chế phân tích cú pháp trong read()}
+Phương thức \texttt{read(fpath, fmt="UIR", sep=",", skip\_line=0)} thực hiện đọc tệp theo luồng từng dòng với các bước kiểm soát chặt chẽ:
+\begin{enumerate}
+\item Xác thực tham số \texttt{fmt} qua hàm \texttt{validate\_format(fmt, ["UIR", "UIRT"])} và kiểm tra đường dẫn bằng \texttt{os.path.exists(fpath)}. Nếu tệp không tồn tại, phương thức ném \texttt{FileNotFoundError}. Lưu ý rằng mặc dù \texttt{validate\_format} chấp nhận cả nhãn \texttt{"UIR"} lẫn \texttt{"UIRT"}, phiên bản hiện tại của \texttt{read()} luôn trích xuất đúng 3 trường đầu tiên \texttt{(uid, iid, rating)} và bỏ qua cột \texttt{timestamp} nhằm đồng bộ với dữ liệu đầu vào của các tầng trên.
+\item Mở tệp trong ngữ cảnh \texttt{with open(...)} để đảm bảo đóng tệp an toàn ngay cả khi phát sinh lỗi. Bỏ qua đúng \texttt{skip\_line} dòng đầu tiên bằng \texttt{file.readline()}.
+\item Duyệt các dòng tiếp theo bằng \texttt{enumerate(file, start=skip\_line + 1)} để ghi nhận chính xác số thứ tự dòng vật lý \texttt{line\_idx}. Các dòng rỗng sau khi \texttt{strip()} hoặc dòng chú thích bắt đầu bằng ký tự \texttt{\#} được tự động bỏ qua.
+\item Tách chuỗi theo ký tự phân cách \texttt{sep} và loại bỏ khoảng trắng thừa ở hai đầu mỗi trường: \texttt{tokens = [t.strip() for t in line.split(sep)]}.
+\item Nếu \texttt{len(tokens) < 3}, phương thức ném ngoại lệ \texttt{DataFormatError} kèm theo vị trí dòng \texttt{line\_num} và nội dung \texttt{line\_content}. Tiếp theo, cột thứ ba được ép kiểu sang số thực \texttt{float(raw\_rating)}; nếu thất bại (\texttt{ValueError}), phương thức cũng ném \texttt{DataFormatError}.
+\item Sau khi đọc xong toàn bộ tệp, nếu danh sách \texttt{record} rỗng thì ném \texttt{EmptyDataError}; ngược lại chuyển danh sách qua \texttt{self.\_filter(record)}.
+\end{enumerate}
+
+\subsubsection{Cơ chế lọc và nhị phân hóa trong \_filter()}
+Phương thức nội bộ \texttt{\_filter(tuples)} thực hiện hai phép biến đổi tuần tự trên danh sách $D = [(u_1, i_1, r_1), \dots, (u_N, i_N, r_N)]$:
+\begin{itemize}
+\item \emph{Bước 1 -- Nhị phân hóa điểm đánh giá (nếu {bin\_threshold} $\ne$ {None}):}
+Với ngưỡng $\tau_b = \text{{bin\_threshold}}$, mỗi điểm đánh giá $r$ được biến đổi thành $r'$ theo quy tắc:
+\[
+r' = \begin{cases}
+1{,}0, & \text{nếu } r \ge \tau_b,\\
+0{,}0, & \text{nếu } r < \tau_b.
+\end{cases}
+\]
+\item \emph{Bước 2 -- Lọc theo tần suất xuất hiện (nếu {min\_user\_freq} $> 1$ hoặc {min\_item\_freq} $> 1$):}
+Gọi $c_U(u)$ và $c_I(i)$ lần lượt là số lần xuất hiện của người dùng $u$ và bộ phim $i$ trong danh sách $D$. Phương thức sử dụng cấu trúc bảng băm đếm \texttt{collections.Counter} (\texttt{user\_counts = Counter(t[0] for t in tuples)} và \texttt{item\_counts = Counter(t[1] for t in tuples)}) để tính toàn bộ $c_U(u), c_I(i)$ chỉ trong một lần duyệt $O(N)$, sau đó lọc giữ lại danh sách:
+\[
+D_{\text{filtered}} = \bigl\{(u, i, r) \in D \bigm| c_U(u) \ge \text{\texttt{min\_user\_freq}} \;\wedge\; c_I(i) \ge \text{\texttt{min\_item\_freq}}\bigr\}.
+\]
+\end{itemize}
+
+\subsubsection{Ví dụ minh họa quá trình đọc và lọc dữ liệu}
+Xét tệp dữ liệu thử nghiệm \texttt{tests/data.txt} gồm 5 dòng tương tác:
+\texttt{(u1, i1, 4.0)}, \texttt{(u1, i2, 3.0)}, \texttt{(u2, i1, 5.0)}, \texttt{(u2, i2, 2.0)}, \texttt{(u3, i3, 1.0)}. Tần suất của các phim là $c_I(\text{\texttt{i1}})=2$, $c_I(\text{\texttt{i2}})=2$, $c_I(\text{\texttt{i3}})=1$. Kết quả của \texttt{Reader.read()} dưới các cấu hình khác nhau như sau:
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Cấu hình khởi tạo \texttt{Reader} & Danh sách kết quả trả về từ \texttt{read()}\\
+\midrule
+\texttt{Reader()} (mặc định) & Giữ nguyên 5 bộ ba gốc với điểm thực ban đầu.\\
+\texttt{Reader(bin\_threshold=3.5)} & \texttt{(u1,i1,1.0), (u1,i2,0.0), (u2,i1,1.0), (u2,i2,0.0), (u3,i3,0.0)}\\
+\texttt{Reader(min\_item\_freq=2)} & Loại bỏ \texttt{(u3,i3,1.0)} vì $c_I(\text{\texttt{i3}})=1 < 2$; còn lại 4 bộ ba.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Trong thực nghiệm chính của hệ thống (\texttt{main.py} và \texttt{compare.py}), \texttt{movielens.load\_feedback()} sử dụng cấu hình mặc định của \texttt{Reader()} (giữ nguyên điểm đánh giá thực và không lọc theo tần suất); các kịch bản nhị phân hóa và lọc ngưỡng tần suất được kích hoạt và kiểm chứng độc lập trong bộ kiểm thử đơn vị (\texttt{tests/test\_reader.py}).
+
+\subsubsection{Module movielens (\texttt{implement/datasets/movielens.py})}
+Module này cung cấp hai hàm cấp cao để tách biệt chi tiết cấu trúc tệp CSV khỏi phần còn lại của hệ thống:
+\begin{itemize}
+\item \texttt{load\_feedback(fpath="data/ratings.csv", reader=None) -> list}: Khởi tạo \texttt{Reader()} mặc định nếu \texttt{reader is None}, rồi gọi \texttt{reader.read(fpath=fpath, fmt="UIR", sep=",", skip\_line=1)}. Trên tệp \texttt{data/ratings.csv}, hàm trả về danh sách gồm đúng $100.836$ tuple mà phần tử đầu tiên là \texttt{('1', '1', 4.0)}.
+\item \texttt{load\_movies(fpath="data/movies.csv")}: Kiểm tra sự tồn tại của tệp rồi dùng hàm \texttt{pd.read\_csv()} để phân tích cú pháp chuẩn CSV (xử lý chính xác các tên phim có chứa dấu phẩy nằm trong ngoặc kép). Cột \texttt{movieId} được ép sang kiểu chuỗi bằng \texttt{.astype(str)} trước khi chuyển thành từ điển qua \texttt{set\_index("movieId").to\_dict(orient="index")}, tạo ra bảng băm $9.742$ phần tử dạng \texttt{\{'1': \{'title': 'Toy Story (1995)', 'genres': 'Adventure|...'\}, ...\}}.
+\end{itemize}

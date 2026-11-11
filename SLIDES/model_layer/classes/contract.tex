@@ -1,0 +1,34 @@
+\begin{frame}{Bộ khung trừu tượng \& Mẫu Adapter (Cornac)}
+\begin{columns}[T]
+\column{.50\textwidth}
+\begin{block}{Layer Contract}
+\footnotesize
+Mỗi tầng dịch vụ giao tiếp với Model qua giao diện xác định:
+\begin{itemize}
+\item \textbf{Evaluation (\texttt{BaseMethod}):}
+  \begin{itemize}\footnotesize
+  \item Gọi: \texttt{fit()}, \texttt{transform()}, \texttt{rank(u, candidates, k=-1)}.
+  \item Kiểm tra hợp đồng: \texttt{is\_fitted}, khớp \texttt{uid\_map, iid\_map}, và \texttt{rank()} phải trả về đúng từng ứng viên.
+  \end{itemize}
+\item \textbf{Experiment:} Quản lý snapshot \texttt{model.save(dir)}.
+\item \textbf{Service (\texttt{App}):} Tải qua \texttt{Recommender.load(path)} và phục vụ qua \texttt{recommend(user\_id, k)}.
+\end{itemize}
+\end{block}
+
+\column{.48\textwidth}
+\begin{block}{Adapter Pattern: Lớp \texttt{CornacModel}}
+\footnotesize
+Trong \texttt{compare.py}, thư viện ngoài Cornac được tích hợp liền mạch qua mẫu \textbf{Adapter}:
+\begin{center}
+\begin{tikzpicture}[node distance=5.5mm,scale=0.82,transform shape]
+\node[box,text width=5.0cm,fill=sky] (eval) {\textbf{Internal Evaluation}\\Gọi \texttt{fit()}, \texttt{rank(u, cand, k=-1)}};
+\node[box,text width=5.0cm,fill=mint,below=of eval] (adapt) {\textbf{Adapter: \texttt{CornacModel}}\\Chuyển đổi dataset \& bọc API};
+\node[box,text width=5.0cm,fill=peach,below=of adapt] (ext) {\textbf{Thư viện ngoài: Cornac MF}\\Cython C-extension engine};
+\draw[arr] (eval) -- (adapt);
+\draw[arr] (adapt) -- (ext);
+\end{tikzpicture}
+\end{center}
+
+\end{block}
+\end{columns}
+\end{frame}

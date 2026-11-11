@@ -1,0 +1,333 @@
+\begin{frame}{Metric}
+\begin{columns}[c]
+\column{.48\textwidth}
+\centering
+\begin{tikzpicture}[scale=1.05,transform shape]
+\moviecard{0}{0}{B}{royal}\moviecard{1.55}{0}{A}{positive}\moviecard{3.1}{0}{D}{royal}
+\node[font=\small] at (2.1,1.95) {Top-3: B \; A \; D};
+\node[font=\scriptsize,text=slate] at (2.1,-.38) {1 hit / 3 relevant};
+\end{tikzpicture}
+\column{.48\textwidth}
+\begin{block}{Recall@K — tìm đủ}
+\textbf{Bao phủ} bao nhiêu phim user thích?
+\[
+\operatorname{Recall@K}=
+\frac{\text{số hit trong top-}K}{\text{số relevant}}
+\]
+\end{block}
+\begin{block}{NDCG@K — xếp đúng chỗ}
+\textbf{Ưu tiên vị trí đầu}: hit càng sớm, điểm càng cao.
+\end{block}
+\end{columns}
+\medskip
+\centering
+\textcolor{positive}{\rule{8mm}{3mm}}\; relevant
+\quad\textcolor{royal}{\rule{8mm}{3mm}}\; chưa được xác nhận
+\quad $R_u=\{A,C,F\}$
+\end{frame}
+
+\begin{frame}{Recall@3}
+\begin{columns}[c]
+\column{.54\textwidth}
+\centering
+\begin{tikzpicture}[x=1.2cm,y=1cm]
+\foreach \x/\name/\shade in {0/B/royal,1/A/positive,2/D/royal}{
+\fill[\shade!18] (\x,0) rectangle ++(.86,1);
+\draw[\shade,line width=1pt] (\x,0) rectangle ++(.86,1);
+\node[font=\large\bfseries] at (\x+.43,.63) {\name};
+\node[font=\scriptsize] at (\x+.43,.2) {top-\the\numexpr\x+1\relax};
+}
+\draw[->,thick,slate] (0,-.45)--(2.85,-.45);
+\node[font=\small,anchor=west] at (0,-.82) {1 hit trong 3 vị trí};
+\end{tikzpicture}
+\column{.40\textwidth}
+\centering
+\begin{block}{Recall@3}
+\centering
+{\LARGE\color{royal}\textbf{1/3}}\\[1mm]
+\textbf{0.3333}
+\end{block}
+\small Mẫu số là số phim relevant\\
+trong test, không phải $K$.
+\end{columns}
+\medskip
+\begin{block}{Recall đo độ bao phủ}
+Trong các phim user thích, hệ thống đã tìm lại được bao nhiêu phim?
+\end{block}
+\end{frame}
+
+\begin{frame}{NDCG@3}
+\begin{columns}[T]
+\column{.57\textwidth}
+\centering
+\begin{tikzpicture}[x=1.7cm,y=1cm]
+\foreach \x/\pos/\name/\gain in {0/1/B/0,1/2/A/0.6309,2/3/D/0}{
+\fill[royal!10] (\x,0) rectangle ++(1.05,1);
+\draw[royal,line width=1pt] (\x,0) rectangle ++(1.05,1);
+\node[font=\large\bfseries] at (\x+.525,.63) {\name};
+\node[font=\scriptsize] at (\x+.525,.2) {$w_{\pos}=\gain$};
+}
+\node[font=\small,anchor=west] at (0,-.55) {A là hit, nhưng đứng ở vị trí 2};
+\end{tikzpicture}
+\column{.37\textwidth}
+\[
+DCG@3=\frac{1}{\log_2(3)}
+=\mathbf{0.6309}
+\]
+\small Vị trí 1 có trọng số 1;\\
+vị trí 2 chỉ còn 0.6309.
+\end{columns}
+\medskip
+\begin{block}{NDCG đo thứ tự}
+Các phim relevant có nằm đủ sớm để người dùng nhìn thấy không?
+\end{block}
+\end{frame}
+
+\begin{frame}{Ideal ranking}
+\begin{columns}[c]
+\column{.56\textwidth}
+\centering
+\begin{tikzpicture}[scale=.72,transform shape]
+\moviecard{0}{1.75}{A}{positive}\moviecard{1.55}{1.75}{C}{positive}\moviecard{3.1}{1.75}{F}{positive}
+\moviecard{0}{0}{B}{royal}\moviecard{1.55}{0}{D}{royal}\moviecard{3.1}{0}{E}{royal}
+\node[font=\small\bfseries] at (2.1,3.55) {Ideal: A \; C \; F};
+\node[font=\scriptsize,text=slate] at (2.1,-.38) {candidates: B \; D \; E};
+\end{tikzpicture}
+\[
+IDCG@3=1+0.6309+0.5=2.1309
+\]
+\column{.39\textwidth}
+\[
+NDCG@3=\frac{DCG@3}{IDCG@3}
+\]
+\[
+\frac{0.6309}{2.1309}
+=\mathbf{0.2961}
+\]
+\small $0\le NDCG\le1$; đạt 1 khi ranking trùng ideal.
+\end{columns}
+\medskip
+\centering
+\textcolor{royal}{\textbf{Recall = tìm đủ}}\quad
+\textcolor{positive}{\textbf{NDCG = xếp đúng chỗ}}
+\end{frame}
+
+\begin{frame}{Recall vs NDCG}
+\centering
+\renewcommand{\arraystretch}{1.55}
+\begin{tabular}{lcccl}
+\toprule
+Ranking top-3 & Hit & Recall@3 & NDCG@3 & Ý nghĩa\\\midrule
+B, A, D & 1 & 0.3333 & 0.2961 & hit ở vị trí 2\\
+A, B, D & 1 & 0.3333 & \textcolor{royal}{\textbf{0.4693}} & hit lên vị trí 1\\
+A, C, D & 2 & \textcolor{positive}{\textbf{0.6667}} & \textcolor{positive}{\textbf{0.7654}} & thêm một hit\\
+A, C, F & 3 & 1.0000 & 1.0000 & ranking lý tưởng\\
+\bottomrule
+\end{tabular}
+\medskip
+\begin{columns}[T]
+\column{.48\textwidth}\begin{block}{Recall}
+Chỉ đếm \textbf{có/không có hit}.
+\end{block}
+\column{.48\textwidth}\begin{block}{NDCG}
+Đếm hit và \textbf{vị trí của hit}.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Recall formula}
+\begin{columns}[c]
+\column{.62\textwidth}
+\centering
+\begin{tikzpicture}[x=1.35cm,y=1cm]
+\foreach \x/\name/\fillcolor in {0/B/royal,1/A/positive,2/D/royal}{
+\fill[\fillcolor!15] (\x,0) rectangle ++(.9,1);
+\draw[\fillcolor,line width=1.2pt] (\x,0) rectangle ++(.9,1);
+\node[font=\large\bfseries] at (\x+.45,.62) {\name};
+}
+\node[font=\scriptsize] at (1.35,1.35) {top-$K$: $L_u^K=[B,A,D]$};
+\draw[->,thick,slate] (0,-.45)--(2.9,-.45);
+\node[font=\small,anchor=west] at (0,-.85) {A $\in R_u$ $\Rightarrow$ 1 hit};
+\end{tikzpicture}
+\column{.32\textwidth}
+\[
+\boxed{\operatorname{Recall@K}(u)=
+\frac{|R_u\cap L_u^K|}{|R_u|}}
+\]
+\centering
+\[
+\frac{|\{A\}|}{|\{A,C,F\}|}
+=\frac{1}{3}
+\]
+\end{columns}
+\medskip
+\centering
+\textcolor{positive}{\textbf{Recall chỉ hỏi: “tìm lại được bao nhiêu?”}}
+\end{frame}
+
+\begin{frame}{NDCG formula}
+\begin{columns}[T]
+\column{.62\textwidth}
+\centering
+\begin{tikzpicture}[x=1.55cm,y=1cm]
+\foreach \x/\pos/\name/\gain/\shade in {0/1/B/0/royal,1/2/A/0.6309/positive,2/3/D/0/royal}{
+\fill[\shade!15] (\x,0) rectangle ++(1.15,1);
+\draw[\shade,line width=1.2pt] (\x,0) rectangle ++(1.15,1);
+\node[font=\large\bfseries] at (\x+.575,.67) {\name};
+\node[font=\tiny] at (\x+.575,.2) {$rel_{\pos}=\gain$};
+}
+\node[font=\small,anchor=west] at (0,-.55) {hit ở vị trí $j$ đóng góp $rel_j/\log_2(j+1)$};
+\end{tikzpicture}
+\[
+DCG@K=\sum_{j=1}^{K}\frac{rel_j}{\log_2(j+1)}
+\qquad
+NDCG@K=\frac{DCG@K}{IDCG@K}
+\]
+\column{.31\textwidth}
+\begin{block}{Trọng số}
+\centering
+\textbf{\#1: 1.00}\\[2mm]
+\textbf{\#2: 0.63}\\[2mm]
+\textbf{\#3: 0.50}
+\end{block}
+\small
+Chuẩn hóa theo ranking lý tưởng để điểm nằm trong $[0,1]$.
+\end{columns}
+\end{frame}
+
+\begin{frame}{Recall: hit}
+\begin{columns}[c]
+\column{.58\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.86,transform shape]
+\node[font=\small\bfseries,anchor=south west,inner sep=1pt] at (0,4.48) {Relevant trong test};
+\moviecard{0}{2.75}{A}{positive}
+\moviecard{1.55}{2.75}{C}{positive}
+\moviecard{3.1}{2.75}{F}{positive}
+\draw[arr] (.675,2.65)--(.675,2.20);
+\draw[arr] (2.225,2.65)--(2.225,2.20);
+\draw[arr] (3.775,2.65)--(3.775,2.20);
+\node[font=\small\bfseries,anchor=south west,inner sep=1pt] at (0,1.74) {Top-3 model trả về};
+\moviecard{0}{0}{B}{royal}
+\moviecard{1.55}{0}{A}{positive}
+\moviecard{3.1}{0}{D}{royal}
+\node[font=\scriptsize,anchor=north west,inner sep=1pt] at (0,-0.15) {A được tìm lại \quad C, F bị bỏ lỡ};
+\end{tikzpicture}
+\column{.36\textwidth}
+\begin{block}{Đếm giao}
+\[
+|R_u\cap L_u^K|=1
+\]
+\[
+|R_u|=3
+\]
+\end{block}
+\[
+\operatorname{Recall@3}
+=\frac{1}{3}=0.3333
+\]
+\small Không phạt A vì đứng ở vị trí 2; Recall chỉ quan tâm có tìm thấy hay không.
+\end{columns}
+\end{frame}
+
+\begin{frame}{Recall: thêm hit}
+\begin{columns}[c]
+\column{.45\textwidth}
+\centering
+\textbf{Ranking 1}\\[2mm]
+\begin{tikzpicture}[scale=.78,transform shape]
+\moviecard{0}{0}{B}{royal}\moviecard{1.55}{0}{A}{positive}\moviecard{3.1}{0}{D}{royal}
+\end{tikzpicture}\\[-1mm]
+\textbf{1 hit}\quad {\Large\color{royal}1/3}
+\column{.10\textwidth}
+\centering
+{\Huge\color{slate}$\rightarrow$}
+\column{.45\textwidth}
+\centering
+\textbf{Ranking 2}\\[2mm]
+\begin{tikzpicture}[scale=.78,transform shape]
+\moviecard{0}{0}{A}{positive}\moviecard{1.55}{0}{C}{positive}\moviecard{3.1}{0}{D}{royal}
+\end{tikzpicture}\\[-1mm]
+\textbf{2 hits}\quad {\Large\color{positive}2/3}
+\end{columns}
+\medskip
+\begin{block}{Tín hiệu Recall}
+Thêm hit làm Recall tăng; đổi vị trí cùng hit thì không.
+\end{block}
+\end{frame}
+
+\begin{frame}{NDCG: vị trí}
+\begin{columns}[c]
+\column{.48\textwidth}
+\centering
+\begin{block}{Hit ở vị trí 1}
+\centering
+\begin{tikzpicture}[x=1cm,y=.8cm]
+\fill[positive!18] (0,0) rectangle (.8,1);
+\fill[royal!10] (1,0) rectangle (1.8,1);
+\fill[royal!10] (2,0) rectangle (2.8,1);
+\draw[positive,line width=1.2pt] (0,0) rectangle (.8,1);
+\draw[royal] (1,0) rectangle (1.8,1);
+\draw[royal] (2,0) rectangle (2.8,1);
+\node[font=\large\bfseries] at (.4,.5) {A};
+\end{tikzpicture}\\
+\textbf{\Large gain = 1.00}
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Hit ở vị trí 3}
+\centering
+\begin{tikzpicture}[x=1cm,y=.8cm]
+\fill[royal!10] (0,0) rectangle (.8,1);
+\fill[royal!10] (1,0) rectangle (1.8,1);
+\fill[positive!18] (2,0) rectangle (2.8,1);
+\draw[royal] (0,0) rectangle (.8,1);
+\draw[royal] (1,0) rectangle (1.8,1);
+\draw[positive,line width=1.2pt] (2,0) rectangle (2.8,1);
+\node[font=\large\bfseries] at (2.4,.5) {A};
+\end{tikzpicture}\\
+\textbf{\Large gain = 0.50}
+\end{block}
+\column{.04\textwidth}
+\end{columns}
+\begin{center}
+\[
+\frac{1}{\log_2(1+1)}=1
+\qquad
+\frac{1}{\log_2(3+1)}=.50
+\]
+\end{center}
+\begin{block}{NDCG giữ lại thông tin thứ tự}
+Hai ranking có cùng một hit, nhưng hit ở đầu danh sách được ưu tiên hơn.
+\end{block}
+\end{frame}
+
+\begin{frame}{NDCG: chuẩn hóa}
+\begin{columns}[T]
+\column{.46\textwidth}
+\begin{block}{Ranking thực tế}
+\centering
+\textbf{B,\; A,\; D}\\[2mm]
+\small relevance: $0,\;1,\;0$
+\[
+DCG@3=0+\frac{1}{\log_2(3)}+0
+=0.6309
+\]
+\end{block}
+\column{.46\textwidth}
+\begin{block}{Ranking lý tưởng}
+\centering
+\textbf{A,\; C,\; F}\\[2mm]
+\small relevance: $1,\;1,\;1$
+\[
+IDCG@3=1+\frac{1}{\log_2(3)}+\frac{1}{\log_2(4)}
+=2.1309
+\]
+\end{block}
+\end{columns}
+\medskip
+\centering
+\[
+\boxed{NDCG@3=\frac{DCG@3}{IDCG@3}
+=\frac{0.6309}{2.1309}=0.2961}
+\]
+\end{frame}

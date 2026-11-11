@@ -13,7 +13,7 @@ Khi khởi tạo \texttt{Reader(min\_user\_freq=1, min\_item\_freq=1, bin\_thres
 \subsubsection{Cơ chế phân tích cú pháp trong read()}
 Phương thức \texttt{read(fpath, fmt="UIR", sep=",", skip\_line=0)} thực hiện đọc tệp theo luồng từng dòng với các bước kiểm soát chặt chẽ:
 \begin{enumerate}
-\item Xác thực tham số \texttt{fmt} qua hàm \texttt{validate\_format(fmt, ["UIR", "UIRT"])} và kiểm tra đường dẫn bằng \texttt{os.path.exists(fpath)}. Nếu tệp không tồn tại, phương thức ném \texttt{FileNotFoundError}.
+\item Xác thực tham số \texttt{fmt} qua hàm \texttt{validate\_format(fmt, ["UIR", "UIRT"])} và kiểm tra đường dẫn bằng \texttt{os.path.exists(fpath)}. Nếu tệp không tồn tại, phương thức ném \texttt{FileNotFoundError}. Lưu ý rằng mặc dù \texttt{validate\_format} chấp nhận cả nhãn \texttt{"UIR"} lẫn \texttt{"UIRT"}, phiên bản hiện tại của \texttt{read()} luôn trích xuất đúng 3 trường đầu tiên \texttt{(uid, iid, rating)} và bỏ qua cột \texttt{timestamp} nhằm đồng bộ với dữ liệu đầu vào của các tầng trên.
 \item Mở tệp trong ngữ cảnh \texttt{with open(...)} để đảm bảo đóng tệp an toàn ngay cả khi phát sinh lỗi. Bỏ qua đúng \texttt{skip\_line} dòng đầu tiên bằng \texttt{file.readline()}.
 \item Duyệt các dòng tiếp theo bằng \texttt{enumerate(file, start=skip\_line + 1)} để ghi nhận chính xác số thứ tự dòng vật lý \texttt{line\_idx}. Các dòng rỗng sau khi \texttt{strip()} hoặc dòng chú thích bắt đầu bằng ký tự \texttt{\#} được tự động bỏ qua.
 \item Tách chuỗi theo ký tự phân cách \texttt{sep} và loại bỏ khoảng trắng thừa ở hai đầu mỗi trường: \texttt{tokens = [t.strip() for t in line.split(sep)]}.
@@ -53,6 +53,8 @@ Cấu hình khởi tạo \texttt{Reader} & Danh sách kết quả trả về t�
 \bottomrule
 \end{tabular}
 \end{center}
+
+Trong thực nghiệm chính của hệ thống (\texttt{main.py} và \texttt{compare.py}), \texttt{movielens.load\_feedback()} sử dụng cấu hình mặc định của \texttt{Reader()} (giữ nguyên điểm đánh giá thực và không lọc theo tần suất); các kịch bản nhị phân hóa và lọc ngưỡng tần suất được kích hoạt và kiểm chứng độc lập trong bộ kiểm thử đơn vị (\texttt{tests/test\_reader.py}).
 
 \subsubsection{Module movielens (\texttt{implement/datasets/movielens.py})}
 Module này cung cấp hai hàm cấp cao để tách biệt chi tiết cấu trúc tệp CSV khỏi phần còn lại của hệ thống:

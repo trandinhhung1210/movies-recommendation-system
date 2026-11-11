@@ -1,28 +1,118 @@
-\begin{frame}{Split theo user}
+\begin{frame}{Split}
 \begin{columns}[T]
 \column{.34\textwidth}
 \begin{block}{Dữ liệu trong project}
-{\LARGE\color{royal}\textbf{100.836}} ratings\\[2mm]
+{\LARGE\color{royal}\textbf{100.836}} ratings\\[3mm]
 \textbf{610} users\\[2mm]
 \textbf{9.724} phim có rating\\[2mm]
 20--2.698 ratings/user
 \end{block}
-\column{.61\textwidth}
-\textbf{Mục tiêu:} đánh giá gợi ý cho user đã biết bằng cách giữ lại lịch sử train.
+\column{.62\textwidth}
+\textbf{Mục tiêu: gợi ý cho user đã biết.}
 \begin{itemize}
-\item Gom interaction theo từng user, rồi lấy mẫu test ngẫu nhiên, không hoàn lại.
-\item Train học phần lịch sử; test là phần interaction được giữ lại.
-\item Seed cố định giúp tái lập kết quả; đây không phải đánh giá theo thời gian.
+\item Train giữ lại lịch sử của từng user.
+\item Test lấy một phần interaction để đánh giá.
+\item Seed cố định giúp tái lập kết quả.
 \end{itemize}
 \end{columns}
-\begin{alertblock}{Vì sao không chia chung toàn bảng?}
-Chia theo user giúp mỗi user có lịch sử train; chia chung có thể làm mất toàn bộ lịch sử của user ít interaction.
+\begin{alertblock}{Stratified theo user}
+Chia ngẫu nhiên trong lịch sử từng user; không mô phỏng dự đoán theo thời gian.
 \end{alertblock}
 \end{frame}
 
-\begin{frame}{Stratified split: công thức và trường hợp biên}
+\begin{frame}{Stratified split}
+\begin{columns}[c]
+\column{.60\textwidth}
+\centering
+\begin{tikzpicture}[x=.70cm,y=.95cm]
+\foreach \y/\name/\n in {0/User 1/10,-1/User 2/5,-2/User 3/2,-3/User 4/1}{
+\node[anchor=east,font=\small] at (-.4,\y+.25) {\name};
+\foreach \x in {1,...,\n}{\fill[royal!18] (\x-1,\y) rectangle (\x-.15,\y+.5);}}
+\foreach \x/\y in {2/0,7/0,3/-1,1/-2}{\fill[amber] (\x,\y) rectangle (\x+.85,\y+.5);}
+\node[font=\small,anchor=west] at (0,-3.7) {\textcolor{royal}{\rule{4mm}{3mm}} Train\quad\textcolor{amber}{\rule{4mm}{3mm}} Test\quad $p=0.2$};
+\end{tikzpicture}
+\column{.37\textwidth}
+\textbf{Ví dụ}\par\medskip
+10 interactions $\to$ 8 / 2\\[3mm]
+5 interactions $\to$ 4 / 1\\[3mm]
+2 interactions $\to$ 1 / 1\\[3mm]
+1 interaction $\to$ 1 / 0
+\end{columns}
+\medskip
+\[
+n_{test}(u)=
+\begin{cases}
+0,&n_u=1\\
+\scriptstyle\min\!\bigl(n_u-1,\max(1,\lfloor p\,n_u\rfloor)\bigr),&n_u\ge2
+\end{cases}
+\]
+\footnotesize Mẫu test lấy ngẫu nhiên, không hoàn lại.
+\end{frame}
+
+\begin{frame}{Known items}
 \begin{columns}[T]
-\column{.48\textwidth}
+\column{.49\textwidth}
+\begin{block}{Sau split}
+Train có item: $\{A,B,C\}$\\[3mm]
+Test của user $u$: $(C,5)$, $(D,4)$\\[3mm]
+$u$ có trong train, nhưng $D$ chưa từng xuất hiện trong train của bất kỳ user nào.
+\end{block}
+\column{.47\textwidth}
+\begin{block}{Sau build}
+Giữ $(C,5)$; loại $(D,4)$.\\[3mm]
+Model chỉ rank trong catalog train.\\[3mm]
+Điểm đánh giá phản ánh \textbf{known users / known items}.
+\end{block}
+\end{columns}
+\begin{alertblock}{Phạm vi đánh giá}
+Chỉ chấm known users và known items.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Split by user}
+\centering
+\begin{tikzpicture}[x=.78cm,y=1.05cm]
+\node[font=\small\bfseries,anchor=east] at (-.35,1.55) {User A};
+\node[font=\small\bfseries,anchor=east] at (-.35,.35) {User B};
+\node[font=\small\bfseries,anchor=east] at (-.35,-.85) {User C};
+\foreach \x in {0,...,7}{
+\fill[royal!18] (\x,1.3) rectangle ++(.65,.5);
+\draw[royal!45] (\x,1.3) rectangle ++(.65,.5);
+}
+\foreach \x in {0,...,3}{
+\fill[royal!18] (\x,.1) rectangle ++(.65,.5);
+\draw[royal!45] (\x,.1) rectangle ++(.65,.5);
+}
+\fill[royal!18] (0,-1.1) rectangle ++(.65,.5);
+\draw[royal!45] (0,-1.1) rectangle ++(.65,.5);
+\fill[amber] (6,1.3) rectangle ++(.65,.5);
+\fill[amber] (7,1.3) rectangle ++(.65,.5);
+\fill[amber] (3,.1) rectangle ++(.65,.5);
+\fill[amber] (0,-1.1) rectangle ++(.65,.5);
+\node[font=\small,anchor=west] at (0,-1.75) {\textcolor{royal}{\rule{5mm}{3mm}} train history};
+\node[font=\small,anchor=west] at (3.3,-1.75) {\textcolor{amber}{\rule{5mm}{3mm}} test hold-out};
+\node[font=\small,anchor=west] at (0,2.1) {$n_u$ interactions $\longrightarrow$ giữ lại lịch sử, lấy mẫu test};
+\end{tikzpicture}
+\medskip
+\begin{columns}[T]
+\column{.31\textwidth}
+\centering
+\textbf{10 interactions}\\
+8 train + 2 test
+\column{.31\textwidth}
+\centering
+\textbf{2 interactions}\\
+1 train + 1 test
+\column{.31\textwidth}
+\centering
+\textbf{1 interaction}\\
+1 train + 0 test
+\end{columns}
+\end{frame}
+
+\begin{frame}{Split formula}
+\begin{columns}[c]
+\column{.50\textwidth}
 \centering
 \begin{tikzpicture}[x=.72cm,y=1cm]
 \foreach \x/\tagname/\shade in {0/1/royal,1/2/royal,2/3/royal,3/4/royal,4/5/royal,5/6/royal,6/7/amber,7/8/amber}{
@@ -35,11 +125,75 @@ node[midway,above=5pt,font=\scriptsize]{train};
 \draw[decorate,decoration={brace,amplitude=5pt}] (6,1.13)--(7.65,1.13)
 node[midway,above=5pt,font=\scriptsize]{test};
 \end{tikzpicture}
-\medskip
-\textcolor{royal}{\rule{5mm}{3mm}}\ train\quad
-\textcolor{amber}{\rule{5mm}{3mm}}\ test,\quad p=0.2
+\column{.45\textwidth}
+\centering
+\[
+\resizebox{.98\linewidth}{!}{$
+\begin{gathered}
+q_u=\max(1,\lfloor p n_u\rfloor)\\[2mm]
+n_{test}(u)=
+\begin{cases}
+0,&n_u=1\\
+\min(n_u-1,q_u),\\[-1mm]
+&n_u\ge2
+\end{cases}
+\end{gathered}
+$}
+\]
+\end{columns}
+\end{frame}
+
+\begin{frame}{Split: theo user}
+\begin{columns}[c]
 \column{.47\textwidth}
-\small
+\centering
+\begin{tikzpicture}[x=.9cm,y=1cm]
+\node[font=\small\bfseries] at (1.6,2.1) {Chia chung toàn bảng};
+\foreach \x in {0,...,5}{
+\fill[royal!18] (\x,1.2) rectangle ++(.7,.55);
+\draw[royal] (\x,1.2) rectangle ++(.7,.55);
+}
+\fill[amber] (1,1.2) rectangle ++(.7,.55);
+\fill[amber] (4,1.2) rectangle ++(.7,.55);
+\node[font=\scriptsize] at (1.6,.65) {có thể mất lịch sử user};
+\end{tikzpicture}
+\column{.47\textwidth}
+\centering
+\begin{tikzpicture}[x=.9cm,y=1cm]
+\node[font=\small\bfseries] at (1.6,2.1) {Stratified theo user};
+\foreach \y/\n in {1.2/6,0/3,-1.2/2}{
+\foreach \x in {0,...,5}{\fill[royal!18] (\x,\y) rectangle ++(.7,.55);}
+}
+\fill[amber] (4,1.2) rectangle ++(.7,.55);
+\fill[amber] (2,0) rectangle ++(.7,.55);
+\fill[amber] (1,-1.2) rectangle ++(.7,.55);
+\node[font=\scriptsize] at (1.6,-1.8) {mỗi user vẫn có train history};
+\end{tikzpicture}
+\end{columns}
+\medskip
+\begin{block}{Mục tiêu đánh giá}
+Model học từ lịch sử train của từng user, rồi dự đoán phần interaction được giữ lại trong test.
+\end{block}
+\end{frame}
+
+\begin{frame}{Split: giữ lịch sử}
+\centering
+\begin{tikzpicture}[x=1.1cm,y=1cm]
+\node[font=\small\bfseries] at (1.8,2.15) {$n_u=10$};
+\foreach \x in {0,...,7}{\fill[royal!18] (\x,1.25) rectangle ++(.8,.65);}
+\foreach \x in {8,9}{\fill[amber] (\x,1.25) rectangle ++(.8,.65);}
+\node[font=\scriptsize] at (3.6,.75) {8 train + 2 test};
+\node[font=\small\bfseries] at (1.8,-.05) {$n_u=2$};
+\fill[royal!18] (0,-.95) rectangle ++(.8,.65);
+\fill[amber] (1,-.95) rectangle ++(.8,.65);
+\node[font=\scriptsize] at (3.6,-.65) {1 train + 1 test};
+\node[font=\small\bfseries] at (7.2,2.15) {$n_u=1$};
+\fill[royal!18] (5.4,1.25) rectangle ++(.8,.65);
+\node[font=\scriptsize] at (7.2,.75) {1 train + 0 test};
+\node[font=\small\bfseries] at (7.2,-.05) {Không có leakage};
+\node[font=\scriptsize] at (7.2,-.65) {test không quay lại train};
+\end{tikzpicture}
+\medskip
 \[
 n_{test}(u)=
 \begin{cases}
@@ -47,40 +201,19 @@ n_{test}(u)=
 \min(n_u-1,\max(1,\lfloor p n_u\rfloor)),&n_u\ge2
 \end{cases}
 \]
-\begin{itemize}
-\item $10\to 8/2$; $5\to4/1$.
-\item $2\to1/1$; singleton $1\to1/0$.
-\item Test không quay lại train: không leakage.
-\end{itemize}
-\end{columns}
-\begin{block}{Invariant}
-\small Mỗi user có ít nhất một interaction trong train. Singleton vẫn ở train nhưng không có test.
-\end{block}
 \end{frame}
 
-\begin{frame}{Known items và tập đánh giá}
-\begin{columns}[T]
-\column{.47\textwidth}
-\begin{block}{Sau split}
-Train có item: $\{A,B,C\}$\\[2mm]
-Test của user $u$: $(C,5),(D,4)$\\[2mm]
-$D$ chưa từng xuất hiện trong train.
-\end{block}
-\column{.47\textwidth}
-\begin{block}{Sau build}
-Giữ $(C,5)$; loại $(D,4)$.\\[2mm]
-Model chỉ rank trong catalog train.\\[2mm]
-Chỉ chấm known users / known items.
-\end{block}
-\end{columns}
-\medskip
+\begin{frame}{Split: tập đánh giá}
+\centering
 \begin{tikzpicture}
 \node[box,text width=2.8cm] (raw) at (0,0) {Test sau split\\\small $(C,5),(D,4)$};
 \node[box,text width=3cm] (known) at (4.3,0) {Lọc unknown\\\small $D$ chưa có trong train};
 \node[box,text width=2.8cm] (eval) at (8.7,0) {Relevant\\\small chỉ còn $(C,5)$};
 \draw[arr] (raw)--(known)--(eval);
+\node[font=\small,text width=8cm,align=center] at (4.3,-1.35) {Catalog chỉ gồm item đã xuất hiện trong train.};
 \end{tikzpicture}
-\begin{alertblock}{Phạm vi}
-Kết quả không đo cold-start; số user/item được đánh giá giảm sau khi lọc unknown.
-\end{alertblock}
+\medskip
+\begin{block}{Kết quả}
+Đánh giá phản ánh known users / known items, không phải cold-start.
+\end{block}
 \end{frame}

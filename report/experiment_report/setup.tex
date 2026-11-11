@@ -1,0 +1,85 @@
+\section{Dataset và thiết lập thực nghiệm}
+\subsection{Mục tiêu thực nghiệm}
+Sau khi hoàn thành các layer, hệ thống có thể đọc interaction, chia dữ liệu, huấn luyện model và trả về danh sách phim cho từng user. Tuy nhiên, chạy đúng luồng chưa cho biết danh sách đó có tìm lại được các phim user thích hay không. Chương này đánh giá chất lượng top-K của MF tự triển khai và đối chiếu với MF của Cornac trên cùng dữ liệu được giữ lại để kiểm tra.
+
+Thực nghiệm tập trung vào ba câu hỏi. Thứ nhất, các positive trong test xuất hiện trong top-10 ở mức độ nào và được xếp ở những vị trí nào? Thứ hai, thay đổi số latent factors từ 10 lên 20 và 50 ảnh hưởng thế nào đến chất lượng và thời gian chạy? Thứ ba, kết quả của hai implementation khác nhau ra sao khi dùng chung split và evaluator? Các câu hỏi này phân biệt tính đúng của luồng xử lý với chất lượng dự đoán và chi phí tính toán.
+
+Số liệu trong chương được lấy từ 18 lượt chạy trên máy thực nghiệm ngày 11/11/2026. Các ví dụ số trong phần giải thích metric chỉ minh họa cách tính.
+
+\subsection{Dữ liệu đầu vào và ý nghĩa của interaction}
+Thực nghiệm dùng dữ liệu MovieLens được nạp qua \texttt{movielens.load\_feedback()} trong project. Mỗi interaction có dạng $(u,i,r_{ui})$, trong đó $u$ là user ID, $i$ là movie ID và $r_{ui}$ là rating đã quan sát. Metadata như tên phim phục vụ hiển thị; MF trong thí nghiệm chỉ học từ user, item và rating, không dùng nội dung poster hay thể loại làm feature.
+
+Một cặp user--item chưa có rating không đồng nghĩa với việc user không thích phim đó. Vì vậy, model chỉ học trên rating quan sát được, còn việc đánh giá tìm lại các positive cũng chỉ phản ánh sở thích đã xuất hiện trong test. Đây là điểm cần giữ khi diễn giải kết quả trên dữ liệu explicit feedback.
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê dataset dùng trong lần thực nghiệm.}
+\begin{tabular}{lr}
+\hline
+Đại lượng & Giá trị\\\hline
+Số interaction $N$ & 100.836\\
+Số user $U$ & 610\\
+Số item có rating $I$ & 9.724\\
+Rating nhỏ nhất / lớn nhất & 0.5 / 5.0\\
+Số interaction nhỏ nhất / lớn nhất theo user & 20 / 2.698\\
+Số cặp user--item trùng & 0\\
+Mật độ $N/(UI)$ sau kiểm tra duplicate & $0.0169997\approx1.70\%$\\\hline
+\end{tabular}
+\end{table}
+Mật độ cho biết tỷ lệ cặp user--item đã có quan sát trên toàn bộ các cặp có thể có. Cần đếm item xuất hiện trong ratings, thay vì dùng số dòng metadata, vì hai tập item có thể khác nhau. Duplicate pair cũng cần được kiểm tra trước khi split: hai rating của cùng một cặp nằm ở hai phía vẫn làm lộ interaction dù giá trị rating khác nhau.
+
+\subsection{Chia dữ liệu theo user}
+Thực nghiệm sử dụng StratifiedSplit với tỷ lệ test mục tiêu $p=0.2$. Ở đây, stratified nghĩa là chia riêng theo user, không phải chia theo từng mức rating. Với user có $n_u$ interaction, số interaction test được xác định bởi
+\[
+t_u=\begin{cases}
+0,&n_u=1,\\
+\min\{n_u-1,\max\{1,\lfloor pn_u\rfloor\}\},&n_u\geq2.
+\end{cases}
+\]
+Điều kiện $t_u\leq n_u-1$ giữ lại lịch sử train cho user, còn $t_u\geq1$ tạo dữ liệu test nếu user có ít nhất hai interaction. Chẳng hạn, với $n_u=20$, train/test có 16/4 interaction; với $n_u=3$, hai tập có 2/1 interaction. Do đó, 20\% là tỷ lệ mục tiêu theo user, không nhất thiết là tỷ lệ chính xác trên toàn dataset.
+
+Cách chia này phục vụ bài toán warm-start: model đã có lịch sử của user và cần gợi ý thêm phim. So với random split toàn cục, điều kiện còn ít nhất một interaction train được bảo đảm ngay trong thuật toán. So với leave-one-out, user có lịch sử dài có thể đóng góp nhiều positive test, phù hợp với việc đánh giá khả năng tìm lại một tập phim bằng Recall và NDCG.
+
+Sau split, Dataset được build với mapping từ train. Interaction test chứa ID không có trong train bị loại theo chính sách đánh giá. Việc mỗi user còn lịch sử train không bảo đảm mọi test item đều có trong train: một phim chỉ xuất hiện ở test vẫn là unknown item. Vì vậy, số interaction test sau lọc và số user thực sự được đánh giá phải được ghi nhận riêng.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Quy mô các tập sau từng bước xử lý.}
+\begin{tabular}{rrrrr}
+\hline
+Seed & Train & Test trước lọc & Test sau lọc & User được chấm\\\hline
+1 & 80896 & 19940 & 19160 & 597\\
+42 & 80896 & 19940 & 19138 & 595\\
+3005 & 80896 & 19940 & 19103 & 602\\\hline
+\end{tabular}
+\end{table}
+Split là random theo user và không dùng timestamp để giữ thứ tự thời gian. Kết quả vì thế phản ánh khả năng tìm lại interaction bị giữ ngẫu nhiên, chưa mô phỏng trực tiếp tình huống dự đoán sở thích trong tương lai.
+
+\subsection{Các cấu hình được khảo sát}
+Theo \texttt{compare.py}, mỗi implementation được chạy với ba số chiều ẩn và ba seed. Tổng cộng có $2\times3\times3=18$ lượt fit và evaluate. Trong cùng cấu hình và seed, hai model nhận cùng một split.
+\begin{table}[htbp]
+\centering
+\caption{Cấu hình chung của thực nghiệm.}
+\begin{tabular}{ll}
+\hline
+Tham số & Giá trị\\\hline
+Latent factors $d$ & 10, 20, 50\\
+Số epochs & 20\\
+Learning rate ban đầu & 0.01\\
+Regularization & 0.02\\
+Seed & 1, 42, 3005\\
+Tỷ lệ test mục tiêu & 0.2\\
+Ngưỡng positive & Rating $\geq4.0$\\
+Cutoff đánh giá $K$ & 10\\\hline
+\end{tabular}
+\end{table}
+Số chiều $d$ điều khiển kích thước biểu diễn được học, còn $K$ là số phim được xét ở đầu ranking. Tăng $d$ làm tăng số tham số và công việc cập nhật nhưng không bảo đảm tăng Recall hay NDCG. Ba mức được dùng để quan sát xu hướng này trong phạm vi project, chưa phải kết quả của một quy trình tìm hyperparameter tối ưu.
+
+Ba seed tạo nhiều lần chạy để tránh chỉ báo cáo một kết quả ngẫu nhiên thuận lợi. Tuy nhiên, seed ở đây tác động cả split lẫn khởi tạo và quá trình học; độ dao động thu được phản ánh tổng hợp các nguồn này. Muốn tách riêng ảnh hưởng của khởi tạo, cần giữ cố định split và chỉ đổi model seed. Thực nghiệm hiện tại không làm bước tách đó.
+
+\subsection{Môi trường chạy và khả năng tái lập}
+Cần ghi CPU, RAM, hệ điều hành, phiên bản Python, NumPy, SciPy, Cornac và cấu hình số thread cùng output. Hai implementation phải chạy trên cùng máy và cùng điều kiện tài nguyên. Cố định seed hỗ trợ tái lập khi input và thứ tự dữ liệu giữ nguyên, nhưng không thay thế việc ghi nhận môi trường phần mềm.
+
+\noindent\textbf{Môi trường thực nghiệm:} CPU Intel Core i7-11800H 2.30 GHz, 16 logical CPU; RAM do hệ thống báo cáo khoảng 23.71 GiB. Python 3.11.9, NumPy 2.4.6, SciPy 1.17.1 và Cornac 3.1.0. Chuỗi hệ điều hành được Python ghi nhận là \texttt{Windows-10-10.0.22631-SP0}. Các biến môi trường OMP, OpenBLAS, MKL và NumExpr được đặt số thread bằng 1 trước khi import thư viện. Đây là cấu hình giới hạn thread, không phải phép đo mức sử dụng CPU thực tế.
+
+Dataset có mật độ khoảng 1.70\%, tương ứng độ thưa khoảng 98.30\%. Số interaction theo user dao động từ 20 đến 2.698, cho thấy quy mô lịch sử không đồng đều. Cả ba seed tạo 80.896 interaction train và 19.940 interaction test trước lọc. Số interaction unknown bị loại lần lượt là 780, 802 và 837; số user không còn positive hợp lệ lần lượt là 13, 15 và 8. Vì vậy, điểm cuối cùng được tính trên 597, 595 và 602 user tương ứng, thay vì toàn bộ 610 user.

@@ -1,0 +1,101 @@
+\section{So sánh với Cornac và kết quả thực nghiệm}
+\subsection{Phạm vi của phép so sánh}
+\texttt{compare.py} chạy MF tự triển khai và \texttt{cornac.models.MF}. Adapter \texttt{CornacModel} chuyển train sang Dataset của Cornac, gọi fit và cung cấp ranking theo giao diện mà evaluator nội bộ sử dụng. Cả hai model đều được chấm bằng cùng \texttt{ranking\_eval}, Recall và NDCG của project.
+
+Cách tổ chức này giữ chung candidate policy, positive threshold và cách tổng hợp metric, giúp tập trung đối chiếu hai model. Tuy nhiên, đây không phải phép kiểm chứng evaluator nội bộ cho kết quả giống evaluator Cornac. Muốn kiểm chứng điều đó, cần một thí nghiệm riêng đưa cùng ranking và relevant set vào hai bộ metric hoặc đối chiếu hai pipeline đã đồng bộ protocol.
+
+\subsection{Các điều kiện cần kiểm tra trước khi đọc kết quả}
+Hai model dùng chung train/test ở mỗi seed và cùng các tham số được truyền tường minh: số factors, số epochs, learning rate ban đầu và regularization. Những điều kiện chung này là cơ sở so sánh, nhưng chưa làm hai quá trình tối ưu giống hệt nhau.
+
+MF tự triển khai có decay $0.95$ sau mỗi epoch; adapter hiện không thiết lập lịch decay tương ứng cho Cornac. Các default khác của phiên bản Cornac được cài, cách khởi tạo, thứ tự cập nhật và xử lý score cũng cần được ghi nhận nếu muốn phân tích nguyên nhân sai khác. Cùng một seed số học không bảo đảm hai implementation khởi tạo cùng ma trận tham số.
+
+Một điều kiện khác là mapping ID. Adapter tạo Dataset Cornac từ các index nội bộ rồi dùng index đó để truy cập score. Script đã kiểm tra toàn bộ mapping user và item ở cả ba seed: index trong Dataset Cornac trùng index đầu vào. Kết quả kiểm tra được lưu trong mapping\_checks.json. Vì vậy, giả định index của adapter được thỏa mãn trong lần chạy này.
+
+\subsection{Phạm vi đo thời gian}
+Code dùng \texttt{perf\_counter()} quanh hai đoạn xử lý. Thời gian train bắt đầu trước \texttt{model.fit()} và kết thúc sau fit. Đối với adapter Cornac, phép đo này bao gồm cả tạo Dataset Cornac bên trong fit; do đó, nó là thời gian của lời gọi fit trong pipeline hiện tại, không hoàn toàn là thời gian tối ưu tham số thuần túy.
+
+Thời gian được in dưới tên \texttt{rank(s)} bao quanh toàn bộ \texttt{ranking\_eval()}. Nó bao gồm tạo candidate, lấy ranking, tính metric và tổng hợp trên các user. Trong báo cáo, đại lượng này được gọi là \emph{thời gian đánh giá}, không phải thời gian trả một request top-K của Service Layer. Bước \texttt{transform()} nằm ngoài hai khoảng đo; thời gian load dữ liệu và split cũng không thuộc các cột này.
+
+\subsection{Bảng kết quả tổng hợp}
+Mỗi ô dưới đây trình bày trung bình $\pm$ độ lệch chuẩn mẫu của ba seed. Hai bảng tách chất lượng và thời gian để tránh nhầm đơn vị và giữ nội dung dễ đọc.
+\begin{table}[htbp]
+\centering
+\caption{Chất lượng ranking trên ba seed, trung bình $\pm$ SD.}
+\begin{tabular}{lrcc}
+\hline
+Implementation & $d$ & Recall@10 & NDCG@10\\\hline
+Self MF & 10 & $0.02276 \pm 0.00471$ & $0.03621 \pm 0.00953$\\
+Cornac MF & 10 & $0.01795 \pm 0.00360$ & $0.02812 \pm 0.00854$\\
+Self MF & 20 & $0.02257 \pm 0.00441$ & $0.03620 \pm 0.00928$\\
+Cornac MF & 20 & $0.01892 \pm 0.00275$ & $0.03075 \pm 0.00613$\\
+Self MF & 50 & $0.02285 \pm 0.00459$ & $0.03687 \pm 0.00976$\\
+Cornac MF & 50 & $0.02002 \pm 0.00328$ & $0.03615 \pm 0.00746$\\\hline
+\end{tabular}
+\end{table}
+\begin{table}[htbp]
+\centering
+\caption{Thời gian fit và đánh giá, đơn vị giây, trung bình $\pm$ SD.}
+\begin{tabular}{lrcc}
+\hline
+Implementation & $d$ & Fit (s) & Đánh giá (s)\\\hline
+Self MF & 10 & $11.268 \pm 0.209$ & $1.819 \pm 0.076$\\
+Cornac MF & 10 & $0.174 \pm 0.018$ & $1.872 \pm 0.039$\\
+Self MF & 20 & $11.218 \pm 0.212$ & $1.840 \pm 0.042$\\
+Cornac MF & 20 & $0.202 \pm 0.008$ & $1.925 \pm 0.008$\\
+Self MF & 50 & $11.173 \pm 0.087$ & $1.786 \pm 0.006$\\
+Cornac MF & 50 & $0.297 \pm 0.003$ & $1.921 \pm 0.019$\\\hline
+\end{tabular}
+\end{table}
+
+\subsection{Ảnh hưởng của số latent factors}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{experiment_report/figures/ranking_quality.pdf}
+\caption{Recall@10 và NDCG@10 theo số latent factors. Mỗi điểm là trung bình của ba seed; thanh sai số là độ lệch chuẩn mẫu, không phải khoảng tin cậy.}
+\label{fig:experiment-quality}
+\end{figure}
+
+Hình~\ref{fig:experiment-quality} cho thấy đường điểm trung bình của Self MF gần như nằm ngang, trong khi Cornac cải thiện khi tăng số factors. Các thanh SD mô tả biến động qua seed; việc chúng chồng lấp không tự xác nhận hay bác bỏ ý nghĩa thống kê của sai khác. Trục số factors được trình bày theo ba cấu hình khảo sát, không theo khoảng cách số học giữa các giá trị.
+
+
+Với Self MF, Recall trung bình nằm trong khoảng 0.02257--0.02285 và NDCG trong khoảng 0.03620--0.03687. Chênh lệch giữa ba cấu hình nhỏ so với độ dao động qua seed. Trong phạm vi 20 epochs và các hyperparameter đang dùng, tăng số factors từ 10 lên 50 chưa tạo ra cải thiện ranking rõ rệt cho Self MF. Điều này chưa chứng minh số factors không có tác dụng trong các thiết lập khác.
+
+Với Cornac MF, cả hai metric trung bình tăng theo số factors: Recall từ 0.01795 lên 0.02002, NDCG từ 0.02812 lên 0.03615. Xu hướng tăng NDCG cho thấy chất lượng thứ tự top-10 cải thiện ở cấu hình lớn hơn trong lần khảo sát này. Tuy nhiên, các cấu hình được so trên test, nên chưa thể gọi $d=50$ là cấu hình tối ưu tổng quát.
+
+\subsection{So sánh chất lượng theo từng seed}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{experiment_report/figures/paired_differences.pdf}
+\caption{Chênh lệch metric của từng cặp cùng seed: Self MF trừ Cornac MF. Giá trị dương nghiêng về Self MF; giá trị âm nghiêng về Cornac MF.}
+\label{fig:experiment-paired}
+\end{figure}
+
+Hình~\ref{fig:experiment-paired} bổ sung góc nhìn theo từng lần chạy cho bảng trung bình. Cả ba đường Recall nằm phía trên 0, còn đường NDCG của seed 1 đi xuống dưới 0 tại 50 factors. Vì vậy, ưu thế về Recall nhất quán trong chín cặp đã đo, nhưng ưu thế về NDCG có ngoại lệ. Các đường nối chỉ giúp theo dõi ba cấu hình rời rạc, không biểu diễn kết quả tại các số factors chưa chạy.
+
+
+Self MF có Recall cao hơn Cornac MF ở cả 9 cặp cùng số factors và seed. Chênh lệch Recall trung bình ở $d=10,20,50$ lần lượt là 0.00482, 0.00365 và 0.00284. Khoảng cách thu hẹp khi số factors tăng.
+
+NDCG của Self MF cao hơn ở 8 trong 9 cặp. Ngoại lệ là $d=50$, seed 1: Self MF đạt 0.02991, còn Cornac MF đạt 0.03165. Trong cặp này Self MF vẫn có Recall cao hơn, minh họa rằng tìm được nhiều positive hơn không bảo đảm đặt chúng ở vị trí tốt hơn. Chênh lệch NDCG trung bình tại $d=50$ chỉ khoảng 0.00072, nhỏ so với SD qua seed của cả hai model.
+
+Các điểm Recall khoảng 0.018--0.023 cho biết tỷ lệ positive test hợp lệ được tìm lại trong top-10 trung bình theo user còn thấp. Không được diễn giải chúng thành tỷ lệ phim gợi ý đúng, vì đó là cách đọc gần với Precision. Do chưa có popularity baseline, kết quả cũng chưa cho biết MF cải thiện bao nhiêu so với việc gợi ý các phim phổ biến.
+
+Seed 42 cho điểm cao nhất ở cả hai metric trong mọi cấu hình của hai model. Vì seed thay đổi cả split lẫn quá trình học, chưa thể quy kết biến động này riêng cho initialization. Ba seed cung cấp mô tả ban đầu, chưa đủ để khẳng định ưu thế có ý nghĩa thống kê trên các lần chạy khác.
+
+\subsection{So sánh thời gian và đánh đổi}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{experiment_report/figures/runtime_comparison.pdf}
+\caption{Thời gian fit và evaluate, trung bình $\pm$ SD trên ba seed. Trục thời gian fit dùng thang logarithm; trục evaluate dùng thang tuyến tính bắt đầu từ 0. Các nhãn trên cột là số giây trung bình.}
+\label{fig:experiment-time}
+\end{figure}
+
+Hình~\ref{fig:experiment-time} dùng thang logarithm ở phần fit để cả hai implementation vẫn đọc được khi chênh lệch lớn. Khoảng cách trên trục này biểu diễn tỷ lệ, không phải mức tăng số giây cố định. Phần evaluate dùng thang tuyến tính từ 0 để không phóng đại chênh lệch nhỏ giữa hai model. Hai biểu đồ đo hai giai đoạn khác nhau và không đại diện cho thời gian phục vụ một user.
+
+
+Self MF mất khoảng 11.17--11.27 giây cho fit, còn Cornac MF mất khoảng 0.174--0.297 giây. Tỷ số thời gian fit trung bình Self/Cornac tại $d=10,20,50$ lần lượt khoảng 64.9, 55.6 và 37.6. Cornac vì vậy nhanh hơn đáng kể ở phần fit trong môi trường đã đo, kể cả khi phép đo adapter bao gồm bước tạo Dataset.
+
+Thời gian đánh giá gần nhau hơn: Self MF khoảng 1.79--1.84 giây, Cornac khoảng 1.87--1.93 giây. Cả hai dùng chung evaluator, tạo candidate và tính metric trên cùng protocol. Đây là thời gian đánh giá toàn tập, không phải latency của một request Service Layer.
+
+Thời gian Self MF không tăng theo số factors trong ba cấu hình đã đo. Mức chênh lệch nhỏ này không đủ cơ sở kết luận tăng số chiều làm thuật toán nhanh hơn; chi phí vòng lặp và biến động thực thi có thể ảnh hưởng phép đo. Cũng không thể dùng kết quả này để chứng minh một tối ưu cập nhật vector giảm 50\% thời gian, vì chưa có đối chứng trước/sau tối ưu.
+
+Kết quả cho thấy sự đánh đổi: Self MF có metric trung bình cao hơn trong khảo sát, còn Cornac MF có thời gian fit thấp hơn nhiều. Learning-rate decay và các khác biệt triển khai chưa được tách bằng ablation, nên chưa thể khẳng định decay là nguyên nhân tạo ra chênh lệch chất lượng. Nhận định này giới hạn cách diễn giải các khẳng định trong phần mô tả thuật toán có sẵn của nhóm.

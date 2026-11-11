@@ -1,52 +1,47 @@
-\begin{frame}{Design Patterns: Factory Method \& Lazy Initialization}
-\begin{columns}[T]
-\column{.49\textwidth}
-\begin{block}{Factory Method trong \texttt{Dataset}}
-\footnotesize
-\textbf{\texttt{Dataset.from\_uir(data)}:}
-\begin{itemize}
-\item Nhận danh sách tương tác thô.
-\item Tự động sinh \texttt{uid\_map}, \texttt{iid\_map}.
-\item Tạo đối tượng \textbf{\texttt{train\_set}}.
-\end{itemize}
-\medskip
-\textbf{\texttt{Dataset.\_\_init\_\_(...)}} (Constructor):
-\begin{itemize}
-\item Nhận mapping đã có từ \texttt{train\_set}.
-\item Tạo \textbf{\texttt{test\_set}} dùng chung mapping.
-\end{itemize}
-\medskip
-\textcolor{royal}{\textbf{Giải quyết triệt để lỗi lệch index giữa train và test!}}
-\end{block}
+\begin{frame}{Design Patterns trong Data Layer}
+\centering
+\begin{tikzpicture}[scale=0.96,transform shape]
+% Nền nhẹ phân tách 3 nhóm từ trên xuống dưới
+\fill[mist,rounded corners=2.5mm,draw=linegray] (-1.8,3.45) rectangle (12.6,5.35);
+\fill[mist,rounded corners=2.5mm,draw=linegray] (-1.8,1.25) rectangle (12.6,3.15);
+\fill[mist,rounded corners=2.5mm,draw=linegray] (-1.8,-0.95) rectangle (12.6,0.95);
 
-\column{.49\textwidth}
-\begin{block}{Lazy Initialization \& Caching}
-\footnotesize
-Khởi tạo cấu trúc dữ liệu nặng khi truy xuất lần đầu qua \texttt{@property}:
-\begin{itemize}
-\item \texttt{csr\_matrix}: Ma trận thưa SciPy.
-\item \texttt{user\_data}: Từ điển gom lịch sử.
-\end{itemize}
-\begin{center}
-\begin{tikzpicture}[scale=0.82,transform shape]
-% Hàng trên: luồng chính (Happy Path - Cache Hit)
-\node[box,text width=2.0cm,font=\footnotesize] (call) at (0,0) {Truy cập\\thuộc tính};
-\node[box,text width=2.2cm,font=\footnotesize] (check) at (2.8,0) {Đã có trong\\bộ đệm?};
-\node[box,text width=1.8cm,font=\footnotesize,fill=mint] (ret) at (5.7,0) {Trả về\\$O(1)$};
+% Hàng 1: Creational
+\node[box,text width=3.2cm,minimum height=1.35cm,fill=royal,text=white] (g1) at (0,4.4) {
+  \textbf{Nhóm Creational}
+};
+\node[box,text width=4.3cm,minimum height=1.35cm,fill=white] (p11) at (5.0,4.4) {
+  \textbf{\color{royal}Factory Method}\\[1mm]
+  \footnotesize\texttt{Dataset.from\_uir()}
+};
+\node[box,text width=4.3cm,minimum height=1.35cm,fill=white] (p12) at (10.1,4.4) {
+  \textbf{\color{royal}Singleton}\\[1mm]
+  \footnotesize\texttt{get\_rng(None)} \& Module
+};
+\draw[arr] (g1.east) -- (p11.west);
 
-% Hàng dưới: luồng khởi tạo (Cache Miss)
-\node[box,text width=2.5cm,font=\footnotesize,fill=amber!20] (create) at (2.8,-1.75) {Tạo mới $O(N)$\\lưu vào cache};
+% Hàng 2: Structural
+\node[box,text width=3.2cm,minimum height=1.35cm,fill=royal,text=white] (g2) at (0,2.2) {
+  \textbf{Nhóm Structural}
+};
+\node[box,text width=4.3cm,minimum height=1.35cm,fill=white] (p21) at (5.0,2.2) {
+  \textbf{\color{royal}Facade}\\[1mm]
+  \footnotesize\texttt{movielens} loader
+};
+\node[box,text width=4.3cm,minimum height=1.35cm,fill=white] (p22) at (10.1,2.2) {
+  \textbf{\color{royal}Proxy (Virtual Proxy)}\\[1mm]
+  \footnotesize\texttt{csr\_matrix}, \texttt{user\_data}
+};
+\draw[arr] (g2.east) -- (p21.west);
 
-% Mũi tên kết nối vuông vức, hoàn toàn không chồng chéo
-\draw[arr] (call) -- (check);
-\draw[arr] (check) -- node[above=1mm,font=\scriptsize\bfseries,text=royal]{Có} (ret);
-\draw[arr] (check) -- node[right=1mm,font=\scriptsize\bfseries,text=cambridgeRed]{Chưa} (create);
-\draw[arr] (create.east) -| node[pos=0.25,below=1mm,font=\scriptsize,text=slate]{Lưu cache} (ret.south);
+% Hàng 3: Behavioral
+\node[box,text width=3.2cm,minimum height=1.35cm,fill=royal,text=white] (g3) at (0,0.0) {
+  \textbf{Nhóm Behavioral}
+};
+\node[box,text width=4.3cm,minimum height=1.35cm,fill=white] (p31) at (5.0,0.0) {
+  \textbf{\color{royal}Iterator}\\[1mm]
+  \footnotesize\texttt{idx\_iter}, \texttt{uir\_iter}, \texttt{uij\_iter}
+};
+\draw[arr] (g3.east) -- (p31.west);
 \end{tikzpicture}
-\end{center}
-
-\vspace{1.5mm}
-{\centering\textcolor{positive}{\textbf{Tránh tính toán thừa trên \texttt{test\_set}.}}\par}
-\end{block}
-\end{columns}
 \end{frame}

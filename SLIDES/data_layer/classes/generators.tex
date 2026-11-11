@@ -1,32 +1,32 @@
 \begin{frame}{Batch Generators}
 \centering
-\begin{tikzpicture}[node distance=6mm,scale = 1,transform shape]
-\node[box,text width=3.4cm] (idx) at (0,1.2) {
+\begin{tikzpicture}[scale=0.94,transform shape]
+\node[box,text width=4.0cm] (idx) at (0,1.05) {
   \textbf{\texttt{idx\_iter()}}\\
   \footnotesize
   Chia lô chỉ số $0 \dots N-1$\\
   Hỗ trợ xáo trộn (\texttt{shuffle})
 };
 
-\node[box,text width=3.8cm] (uir) at (5.2,1.2) {
+\node[box,text width=4.8cm] (uir) at (6.8,1.85) {
   \textbf{\texttt{uir\_iter()}}\\
   \footnotesize
   Cắt lô $(u, i, r)$ point-wise\\
   Tùy chọn nhị phân (\texttt{binary})
 };
 
-\node[box,text width=4cm] (uij) at (10.4,1.2) {
+\node[box,text width=4.8cm] (uij) at (6.8,0.25) {
   \textbf{\texttt{uij\_iter()}}\\
   \footnotesize
   Sinh bộ ba $(u, i^+, j^-)$ pair-wise\\
   Phục vụ tối ưu BPR Ranking
 };
 
-\draw[arr] (idx)--(uir);
-\draw[arr] (uir)--(uij);
+\draw[arr] (idx.east) -- (uir.west);
+\draw[arr] (idx.east) -- (uij.west);
 \end{tikzpicture}
 
-\vspace{3mm}
+\vspace{2mm}
 \begin{columns}[T]
 \column{.56\textwidth}
 \begin{block}{Cơ chế Rejection Sampling trong \texttt{uij\_iter()}}

@@ -23,11 +23,11 @@
 
 % Pillar 3
 \node[box,text width=3.6cm,fill=sky] (p3) at (10.4,0) {
-  \textbf{Nén thưa \& Lịch sử}\\[1mm]
+  \textbf{Ma trận thưa (CSR)}\\[1mm]
   \footnotesize
-  \texttt{csr\_matrix}, \texttt{user\_data}\\
+  \texttt{csr\_matrix}\\
   \rule{3.2cm}{.4pt}\\
-  Lọc seen items \& mẫu âm\\
+  Lọc seen items\\
   \textcolor{royal}{\textbf{Truy xuất tức thời}}
 };
 \end{tikzpicture}
@@ -40,12 +40,12 @@ Thuật toán SGD của MF duyệt tuần tự qua $100.836$ tương tác mỗi 
 \end{block}
 \column{.48\textwidth}
 \begin{block}{Tại sao không chỉ dùng UIR?}
-Nếu chỉ lưu danh sách UIR, thao tác kiểm tra các phim một người dùng đã xem trong \texttt{recommend()} sẽ phải quét tuyến tính toàn bộ $100.836$ phần tử.
+Nếu chỉ lưu danh sách UIR, thao tác kiểm tra các phim một người dùng đã xem trong \texttt{recommend(..., remove\_seen=True)} sẽ phải quét tuyến tính toàn bộ $100.836$ phần tử.
 \end{block}
 \end{columns}
 
 \vspace{2mm}
 \centering
 \footnotesize
-\textbf{Đánh đổi:} Tốn thêm $\approx 2\text{ MB}$ RAM để cả hai pha \textbf{Huấn luyện SGD} và \textbf{Serving} đều đạt tốc độ tối ưu.
+\textbf{Đánh đổi thực tế:} \texttt{uir\_tuple} ($\approx 1{,}21\text{ MB}$) cho SGD \& Eval; \texttt{csr\_matrix} chỉ tốn thêm $\approx 0{,}81\text{ MB}$ khi bật \texttt{remove\_seen=True}.
 \end{frame}

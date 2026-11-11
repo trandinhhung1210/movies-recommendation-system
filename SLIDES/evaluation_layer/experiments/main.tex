@@ -67,18 +67,24 @@ Mỗi user đóng góp một điểm Recall và một điểm NDCG.
 
 \begin{frame}{Validation}
 \begin{columns}[T]
-\column{.49\textwidth}
-\begin{block}{Evaluation: 22/22 kiểm tra đạt}
-\small Công thức Recall/NDCG; split lặp lại theo seed; train/test không overlap; mapping; result contract; input/configuration lỗi.
+\column{.52\textwidth}
+\begin{block}{Kiểm chứng theo từng tầng}
+\scriptsize
+\begin{itemize}
+\item \textbf{Data Layer (16/16):} Đọc/lọc CSV, ánh xạ ID, \texttt{uir\_tuple}, lazy CSR, ngoại lệ \& \texttt{common.py}.
+\item \textbf{Evaluation (22/22):} Công thức Recall/NDCG, split theo seed, không overlap, result contract.
+\item \textbf{Service (15/15):} Input, retry, q/EOF, unknown user, metadata, dọn thư mục tạm.
+\end{itemize}
 \end{block}
-\begin{block}{Service: 15/15 kiểm tra đạt}
-\small Input hợp lệ; retry; q/EOF; unknown user; K lỗi; metadata; cleanup khi thành công và khi có exception.
+\begin{block}{Bộ kiểm thử đơn vị (\texttt{pytest tests/}: 61/61 đạt)}
+\scriptsize
+Bao phủ cả \textbf{Data (23/23)}, \textbf{Model (13/13)} (hội tụ SGD, cold-start, \texttt{save}/\texttt{load}), cùng Experiment \& Service.
 \end{block}
-\column{.47\textwidth}
+\column{.45\textwidth}
 \textbf{Kiểm thử logic}\par
-Dùng test doubles để kiểm soát input và output mong đợi.\\[4mm]
+Dùng test doubles để kiểm soát input và output mong đợi.\\[3mm]
 \textbf{Benchmark tích hợp}\par
-Dùng MF thật trên dữ liệu project; tính metric, save/load và phục vụ request.\\[4mm]
+Dùng MF thật trên dữ liệu project; tính metric, save/load và phục vụ request.\\[3mm]
 \textcolor{royal}{Test pass chứng minh các hành vi đã kiểm tra; không chứng minh chất lượng gợi ý cao.}
 \end{columns}
 \end{frame}

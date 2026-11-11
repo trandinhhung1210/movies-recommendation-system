@@ -3,32 +3,28 @@
 \begin{tikzpicture}[scale=0.88,transform shape]
 % Bước 1
 \node[box,text width=2.4cm] (s1) at (0,0) {
-  \textbf{1. Chuẩn hóa}\\
-  \footnotesize
-  \texttt{validate\_format}\\
-  Kiểm tra tệp tồn tại
+  \textbf{1. Chuẩn hóa}
+ 
 };
 
 % Bước 2
 \node[box,text width=2.4cm] (s2) at (3.1,0) {
-  \textbf{2. Đọc luồng}\\
+  \textbf{2. Đọc luồng}
   \footnotesize
-  \texttt{with open(...)}\\
-  Bỏ \texttt{skip\_line}, \#, rỗng
+
 };
 
 % Bước 3
 \node[box,text width=2.4cm] (s3) at (6.2,0) {
-  \textbf{3. Cú pháp}\\
+  \textbf{3. Kiểm tra cú pháp}\\
   \footnotesize
-  Tách theo \texttt{sep}\\
-  $\ge 3$ cột, ép \texttt{float}\\
-  \textcolor{red}{Lỗi $\to$ ném ngoại lệ}
+ 
+  \textcolor{red}{Lỗi $\to$ Thông báo}
 };
 
 % Bước 4
 \node[box,text width=2.4cm] (s4) at (9.3,0) {
-  \textbf{4. Nhị phân}\\
+  \textbf{4. Nhị phân hóa}\\
   \footnotesize
   Nếu có $\tau_b$:\\
   $r \ge \tau_b \implies 1.0$\\

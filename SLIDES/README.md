@@ -1,6 +1,6 @@
 # Data + Evaluation + Service — OOP Recommendation System
 
-Bản hiện tại gồm 50 slide: mở đầu, Data Layer (cầu nối tệp CSV $\to$ ma trận RAM, Reader, Dataset ID mapping, SciPy CSR, batch generators, ngoại lệ, patterns, OOP/SOLID), Evaluation (split, metric, OOP, thực nghiệm), Service và cảm ơn. Các slide được thiết kế trực quan tối đa bằng sơ đồ TikZ, bảng biểu so sánh, hộp thông tin cô đọng và hạn chế chữ. Giữ template Beamer Madrid xanh của Adapter_Bloxorz; biên dịch bằng XeLaTeX. `main.pdf` là bản đã biên dịch thành công.
+Bản hiện tại gồm 65 slide: mở đầu, Data Layer (cầu nối tệp CSV $\to$ ma trận RAM, Reader, Dataset ID mapping, SciPy CSR, batch generators, ngoại lệ, patterns, OOP/SOLID), Evaluation (split, metric, OOP, thực nghiệm), Service và cảm ơn. Phần Service bám theo report với pipeline swimlane, UML package, trách nhiệm lớp, OOP/SOLID và các đánh đổi thiết kế. Giữ template Beamer Madrid xanh của Adapter_Bloxorz; biên dịch bằng XeLaTeX. `main.pdf` là bản đã biên dịch thành công.
 
 ## Cấu trúc
 - `main.tex`: điểm vào, gọi từng layer.

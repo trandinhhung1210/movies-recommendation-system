@@ -1,50 +1,54 @@
-\begin{frame}{Recommendation flow}
-\begin{tikzpicture}
-\node[box,text width=2.7cm] (user) at (0,1) {App\\user ``1'', K = 5};
-\node[box,text width=2.7cm] (map) at (4.4,1) {Recommender\\uid\_map: ID $\to$ index};
-\node[box,text width=2.7cm] (rank) at (8.8,1) {rank()\\lấy top-5 item indices};
-\node[box,text width=2.7cm] (ids) at (8.8,-1.4) {item\_ids\\index $\to$ raw ID};
-\node[box,text width=2.7cm] (title) at (4.4,-1.4) {App + metadata\\raw ID $\to$ title};
-\node[box,text width=2.7cm] (out) at (0,-1.4) {output\_fn\\1. title, 2. title, ...};
-\draw[arr] (user)--(map);\draw[arr] (map)--(rank);\draw[arr] (rank)--(ids);\draw[arr] (ids)--(title);\draw[arr] (title)--(out);
-\end{tikzpicture}\par
-\medskip
-\textbf{API boundary:} App gọi \texttt{recommend(user\_id, k)} bằng raw ID.\\[2mm]
-\small Không truyền index nội bộ từ CLI; raw ID phải cùng kiểu với key trong uid\_map.
+\begin{frame}{Trách nhiệm của các lớp chính}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{p{3.1cm}X X}
+\toprule
+\textbf{Lớp} & \textbf{Trách nhiệm chính} & \textbf{Tương tác / phụ thuộc}\\\midrule
+\texttt{App} & Điều phối vòng đời, temporary storage, load model và vòng lặp serving. & Nhận data, model, method, metrics, metadata từ bên ngoài.\\
+\texttt{Experiment} & Chạy evaluation trên các model và ghi kết quả. & Gọi \texttt{eval\_method.evaluate()} và \texttt{model.save()}.\\
+\texttt{Result} & Đóng gói metric của một model và định dạng bảng in. & Lưu \texttt{metric\_avg\_results} và kết quả theo user.\\
+\texttt{ExperimentResult} & Quản lý tập hợp các \texttt{Result}. & Kế thừa \texttt{list}, xác thực phần tử và metric.\\
+\bottomrule
+\end{tabularx}
 \end{frame}
 
-\begin{frame}{Service output}
-\begin{columns}[T]
-\column{.66\textwidth}
-\begin{block}{Kết quả phục vụ}
-\small
-Gợi ý từ MF cho user 1:\\[3mm]
-1. Lawrence of Arabia (1962)\\[2mm]
-2. Boondock Saints, The (2000)\\[2mm]
-3. Shawshank Redemption, The (1994)\\[2mm]
-4. Yojimbo (1961)\\[2mm]
-5. Touch of Evil (1958)
+\begin{frame}{Luồng request serving}
+\centering
+\begin{tikzpicture}
+\node[box,text width=2.7cm] (input) at (0,0) {CLI\\raw user ID, $K$};
+\node[box,text width=2.7cm] (map) at (3.8,0) {\texttt{Recommender}\\ID $\rightarrow$ index};
+\node[box,text width=2.7cm] (rank) at (7.6,0) {Score và rank\\top-$K$ item};
+\node[box,text width=2.7cm] (meta) at (3.8,-2.1) {Metadata\\item ID $\rightarrow$ title};
+\node[box,text width=2.7cm] (output) at (7.6,-2.1) {\texttt{output\_fn}\\danh sách kết quả};
+\draw[arr] (input)--(map);
+\draw[arr] (map)--(rank);
+\draw[arr] (rank)--(output);
+\draw[arr] (rank.south)--(meta.north);
+\draw[arr] (meta.east)--(output.west);
+\end{tikzpicture}
+\medskip
+\begin{block}{API boundary}
+\texttt{App} gọi \texttt{recommend(user\_id, k)} bằng raw ID; không truyền index nội bộ từ CLI.
 \end{block}
-\column{.30\textwidth}
-\textbf{Đã kiểm chứng}\par\medskip
-Fit / evaluate MF\\$\downarrow$\\save .pkl\\$\downarrow$\\load model\\$\downarrow$\\App.\_serve\_request()
+\end{frame}
+
+\begin{frame}[fragile]{Dependency injection và kiểm thử}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{I/O được tiêm từ ngoài}
+\texttt{App} nhận \texttt{input\_fn} và \texttt{output\_fn}; mặc định là CLI nhưng có thể thay bằng hàm giả lập.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Ví dụ kiểm thử}
+\begin{verbatim}
+answers = iter(["1", "5", "q"])
+lines = []
+App(...,
+    input_fn=lambda _: next(answers),
+    output_fn=lines.append)
+\end{verbatim}
+\end{block}
 \end{columns}
 \medskip
-\footnotesize Chạy trên dữ liệu project, seed 3005, cấu hình MF mặc định. Đây là output text thực; các poster ở ví dụ metric không đại diện kết quả này.
-\end{frame}
-
-\begin{frame}{Error handling}
-\small
-\renewcommand{\arraystretch}{1.45}
-\begin{tabularx}{\textwidth}{p{4cm}Xp{3.4cm}}
-\toprule
-Tình huống & Nơi xử lý & Kết quả\\\midrule
-User ID rỗng; K rỗng, không nguyên hoặc $\le0$ & App đọc request & Báo lỗi, nhập lại từ user ID\\
-User unknown; K quá lớn & Model phát ValueError, App bắt lỗi & Báo lỗi, tiếp tục phiên\\
-q hoặc hết input & App đọc request & Kết thúc bình thường\\
-Chưa có served model & App.\_serve\_request() & RuntimeError\\
-Metadata thiếu ID/title & App hiển thị kết quả & KeyError; run() dọn phiên\\\bottomrule
-\end{tabularx}
-\medskip
-\textbf{Không phải mọi lỗi đều được retry.} Lỗi dữ liệu/configuration ngoài các trường hợp được bắt sẽ kết thúc phiên.
+\textbf{Lợi ích:} kiểm thử vòng lặp serving mà không phụ thuộc bàn phím hoặc terminal.
 \end{frame}

@@ -162,7 +162,9 @@
 \newcommand{\university}[1]{\def\@university{#1}}
 \newcommand{\school}[1]{\def\@school{#1}}
 \newcommand{\students}[1]{\def\@students{#1}}
+\newcommand{\team}[1]{\def\@team{#1}}
 \newcommand{\supervisors}[1]{\def\@supervisors{#1}}
+\team{}
 \newcommand{\subtitle}[1]{\def\@subtitle{#1}}
 \newcommand{\coursecode}[1]{\def\@coursecode{#1}}
 \newcommand{\semester}[1]{\def\@semester{#1}}
@@ -214,6 +216,11 @@
             \vspace{2cm}
             
             {\Huge \textbf{\textcolor{central_blue}{\@title}}}
+            
+            \if\@team\empty\else
+                \vspace{0.4cm}
+                {\large \textbf{\@team}}
+            \fi
             
             \if\@subtitle\empty\else
                 \vspace{1cm}

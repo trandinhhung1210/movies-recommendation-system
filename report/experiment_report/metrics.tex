@@ -1,0 +1,58 @@
+\section{Evaluation metrics và cách tổng hợp}
+\subsection{Candidate set và relevant set}
+Gọi $I_{\mathrm{train}}$ là tập item xuất hiện trong train và $S_u$ là tập item user $u$ đã tương tác trong train. Candidate set được dùng để xếp hạng là
+\[
+C_u=I_{\mathrm{train}}\setminus S_u.
+\]
+Evaluator loại item đã xem để danh sách tập trung vào phim mới đối với lịch sử train. Nó xếp hạng toàn bộ candidate hợp lệ, không chỉ xếp hạng một positive với một số negative được lấy mẫu. Vì vậy, kết quả phải được so sánh với thí nghiệm có cùng cách tạo candidate.
+
+Với ngưỡng $\tau=4.0$, relevant set là
+\[
+R_u=\{i\in C_u:(u,i,r_{ui})\in D_{\mathrm{test}},\ r_{ui}\geq\tau\}.
+\]
+Rating 4 và 5 đều được xem là positive với mức relevance bằng nhau. Cách quy đổi này đặt câu hỏi liệu model có tìm lại các phim được chấm cao hay không; nó không phân biệt mức độ thích giữa hai positive. Ngưỡng là một lựa chọn của protocol và phải giữ nguyên khi so sánh model.
+
+\subsection{Recall@10: tìm lại được bao nhiêu positive?}
+Gọi $T_u^K$ là tập item trong $K$ vị trí đầu ranking. Với $R_u\ne\varnothing$,
+\[
+\mathrm{Recall@K}(u)=\frac{|R_u\cap T_u^K|}{|R_u|}.
+\]
+Tử số đếm số hit trong top-K; mẫu số là tất cả positive hợp lệ của user, kể cả positive nằm ngoài top-K. Recall phù hợp với mục tiêu tìm lại các phim user thích, nhưng không phân biệt hit ở đầu hay cuối danh sách. Nếu user có nhiều positive hơn $K$, Recall có thể nhỏ hơn 1 dù mọi vị trí trong top-K đều là hit.
+
+\subsection{NDCG@10: positive có nằm ở đầu ranking không?}
+Đặt $\mathrm{rel}_{u,j}=1$ nếu item tại vị trí $j$ thuộc $R_u$, và bằng 0 trong trường hợp còn lại. Với binary relevance,
+\begin{align*}
+\mathrm{DCG@K}(u)&=\sum_{j=1}^{\min(K,|C_u|)}
+\frac{\mathrm{rel}_{u,j}}{\log_2(j+1)},\\
+\mathrm{IDCG@K}(u)&=\sum_{j=1}^{\min(K,|R_u|)}\frac1{\log_2(j+1)},\\
+\mathrm{NDCG@K}(u)&=\frac{\mathrm{DCG@K}(u)}{\mathrm{IDCG@K}(u)}.
+\end{align*}
+DCG giảm đóng góp của hit ở các vị trí sau. IDCG là điểm khi các positive được đặt ở những vị trí tốt nhất trong cutoff, giúp chuẩn hóa kết quả về $[0,1]$. NDCG vì thế bổ sung thông tin thứ tự mà Recall chưa thể hiện.
+
+\subsection{Ví dụ đọc đồng thời hai metric}
+Để phép tính ngắn, xét $K=3$ và relevant set $R_u=\{A,C,F\}$. Hai ranking minh họa có top-3 như sau:
+\begin{center}
+\begin{tabular}{lccc}
+\hline
+Ranking & Top-3 & Recall@3 & NDCG@3\\\hline
+X & $[A,B,C]$ & $2/3$ & $1.5/2.1309\approx0.704$\\
+Y & $[B,A,C]$ & $2/3$ & $1.1309/2.1309\approx0.531$\\\hline
+\end{tabular}
+\end{center}
+Cả hai tìm được A và C nên Recall bằng nhau. Với X, hit ở vị trí 1 và 3 cho DCG bằng $1+1/2=1.5$. Với Y, hit ở vị trí 2 và 3 cho DCG bằng $1/\log_2 3+1/2\approx1.1309$. IDCG của cả hai là $1+1/\log_2 3+1/2\approx2.1309$. NDCG của X cao hơn vì một positive được đưa lên đầu.
+
+Trong thí nghiệm thật, cutoff là 10; ví dụ trên chỉ minh họa cách diễn giải. Nếu hai model có Recall gần nhau nhưng NDCG khác nhau, cần xem xét khác biệt về vị trí hit. Nếu Recall tăng mà NDCG giảm, model có thể tìm thêm positive nhưng đặt các positive ở vị trí kém thuận lợi hơn. Không nên chọn một metric rồi bỏ qua metric còn lại.
+
+\subsection{Tổng hợp theo user và theo seed}
+Gọi $U^*$ là tập user còn ít nhất một positive test hợp lệ. User không có positive bị bỏ qua vì Recall có mẫu số 0 và NDCG không có IDCG dương. Điểm toàn tập là macro average:
+\[
+\overline M=\frac1{|U^*|}\sum_{u\in U^*}M(u).
+\]
+Mỗi user có cùng trọng số, dù số rating hay positive khác nhau. Đây không phải tỷ lệ tổng hit chia tổng positive. Ví dụ, hai user có Recall lần lượt là $1/1$ và $1/9$ thì macro average bằng $5/9$, trong khi tỷ lệ tổng hit chỉ là $2/10$. Vì vậy, phải ghi rõ cách tổng hợp khi đối chiếu kết quả.
+
+Sau khi có điểm toàn tập của ba seed, báo cáo dùng trung bình và độ lệch chuẩn mẫu:
+\[
+\bar x=\frac13\sum_{s=1}^3x_s,\qquad
+\mathrm{SD}(x)=\sqrt{\frac1{3-1}\sum_{s=1}^3(x_s-\bar x)^2}.
+\]
+SD mô tả độ dao động giữa ba lần chạy, không phải khoảng tin cậy và cũng không phải độ lệch chuẩn giữa các user. Số user được đánh giá có thể thay đổi theo seed do split và positive test thay đổi; cần đọc điểm trung bình cùng thống kê tập đánh giá.

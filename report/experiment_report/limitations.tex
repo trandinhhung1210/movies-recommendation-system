@@ -1,0 +1,33 @@
+\section{Giới hạn và hướng mở rộng}
+\subsection{Phạm vi warm-start và ảnh hưởng của lọc unknown}
+Protocol giữ lịch sử train cho user và chỉ đánh giá item đã xuất hiện trong train. Vì vậy, kết quả không mô tả khả năng gợi ý cho user mới hoặc phim mới. Việc loại unknown còn làm thay đổi thành phần test; một tập test dễ hơn hoặc khó hơn có thể tạo điểm khác dù model giữ nguyên. Báo cáo cần nêu số interaction bị loại và số user được chấm thay vì chỉ công bố metric cuối cùng.
+
+Để mở rộng sang cold-start, cần thiết kế tập đánh giá riêng và phương án dự đoán cho ID chưa được học, chẳng hạn sử dụng metadata hoặc fallback. Không thể suy ra năng lực cold-start từ bảng warm-start hiện tại.
+
+\subsection{Random split chưa phản ánh thay đổi theo thời gian}
+Khi chia ngẫu nhiên, một interaction xảy ra muộn có thể nằm trong train trong khi interaction sớm nằm ở test. Protocol vẫn giữ riêng cặp user--item, nhưng chưa tái hiện yêu cầu chỉ dùng quá khứ để dự đoán tương lai. Sở thích thay đổi theo thời gian và thời điểm phim xuất hiện vì thế chưa được kiểm tra.
+
+Một hướng bổ sung là temporal split dựa trên timestamp. Kết quả của protocol đó cần được báo cáo riêng vì candidate, lịch sử train và tỷ lệ unknown có thể thay đổi; không nên đặt cạnh random split rồi giải thích mọi khác biệt chỉ bằng chất lượng model.
+
+\subsection{Rating quan sát được chưa bao phủ toàn bộ sở thích}
+Relevant set chỉ chứa phim đã được rating trong test và đạt ngưỡng. Một phim chưa được chấm có thể phù hợp với user nhưng vẫn không được tính là hit. Recall và NDCG do đó đo khả năng tìm lại positive đã quan sát, không đo đầy đủ mức hài lòng của người dùng với mọi recommendation.
+
+Ngoài ra, ngưỡng 4.0 làm relevance trở thành nhị phân. Nó không phân biệt rating 4 với 5, và lựa chọn cutoff 10 chỉ mô tả một độ dài danh sách. Có thể khảo sát thêm ngưỡng và cutoff để đánh giá độ nhạy, nhưng cần xác định protocol trước khi kết luận, tránh chỉ chọn cách chấm làm kết quả đẹp hơn.
+
+\subsection{Chưa tách riêng ảnh hưởng của các lựa chọn triển khai}
+Hai model dùng chung một số hyperparameter, nhưng lịch learning rate và các chi tiết tối ưu chưa được đồng bộ hoàn toàn. Nếu kết quả khác nhau, thí nghiệm hiện tại chỉ cho thấy sai khác giữa hai pipeline đang chạy; chưa xác định sai khác đến từ decay, initialization hay một chi tiết khác.
+
+Muốn trả lời câu hỏi nguyên nhân, cần ablation giữ nguyên dữ liệu và phần còn lại, rồi thay một yếu tố, chẳng hạn bật/tắt decay trong Self MF. Tương tự, muốn đánh giá lợi ích của cách cập nhật vector, cần benchmark hai cách cập nhật trên cùng model. Các phép đo đó chưa nằm trong 18 lượt chạy hiện tại.
+
+\subsection{Giới hạn về số lần chạy và phạm vi baseline}
+Ba seed cho một mô tả ban đầu về biến động, nhưng chưa bao phủ nhiều split hoặc nhiều lần khởi tạo. Thời gian còn chịu ảnh hưởng của tải máy, thread và phần chuyển đổi Dataset. Các kết luận cần giới hạn ở môi trường và cấu hình đã báo cáo.
+
+Cornac MF là baseline đối chiếu implementation, chưa cho biết MF có hơn một phương pháp đơn giản hay không. Một baseline popularity dùng thống kê chỉ từ train sẽ giúp trả lời liệu việc cá nhân hóa có đem lại cải thiện so với gợi ý cùng các phim phổ biến. Đây là hướng mở rộng, không phải kết quả đã được thực hiện trong chương này.
+
+\subsection{Giới hạn của đánh giá offline}
+Recall và NDCG không trực tiếp đo diversity, novelty, mức hài lòng hay độ trễ của giao diện. Một model có ranking metric tốt vẫn có thể trả danh sách ít đa dạng hoặc phản hồi chậm trong ứng dụng. Để kết luận về toàn bộ hệ thống, cần bổ sung kiểm thử service và đánh giá trải nghiệm bên cạnh experiment offline.
+
+\section{Kết luận chương}
+Thiết kế thực nghiệm nối dữ liệu, model và evaluation thành một quy trình có thể đối chiếu: chia theo user, học MF trên train, xếp hạng item chưa xem và chấm Recall@10 cùng NDCG@10. Việc dùng chung split và evaluator giúp giảm khác biệt do protocol khi so sánh với Cornac; các khác biệt còn lại của implementation và phạm vi đo thời gian đã được chỉ rõ.
+
+Trên 18 lượt chạy, Self MF có Recall trung bình cao hơn ở cả ba số chiều, trong khi Cornac MF fit nhanh hơn khoảng 38--65 lần. NDCG của hai model gần nhau hơn ở 50 factors, và Cornac cao hơn trong một cặp seed cụ thể. Do đó, kết quả không cho thấy một implementation vượt trội trên mọi tiêu chí. Mapping đã được kiểm tra, nhưng chỉ ba seed và các khác biệt trong quá trình học vẫn giới hạn khả năng khái quát hóa kết luận.

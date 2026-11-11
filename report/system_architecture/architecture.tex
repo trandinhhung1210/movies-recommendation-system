@@ -1,0 +1,58 @@
+\section{Kiến trúc hệ thống}
+
+Hệ thống gợi ý phim được thiết kế theo mô hình Kiến trúc phân tầng kết hợp tư duy OOP và các nguyên tắc SOLID. Toàn bộ mã nguồn triển khai được tổ chức trong gói \texttt{implement/}, phân tách thành bốn tầng nghiệp vụ độc lập nhằm đảm bảo tính mô-đun hóa cao, giảm sự phụ thuộc chéo và dễ dàng mở rộng khi bổ sung bộ dữ liệu, thuật toán gợi ý hoặc độ đo đánh giá mới.
+
+\subsection{Phân chia bốn tầng chức năng}
+
+Cấu trúc phân tầng của hệ thống được phân định trách nhiệm rõ ràng như sau:
+
+\begin{enumerate}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}
+    \item \textbf{Tầng Dữ liệu (\textit{Data Layer} -- \texttt{implement.data}, \texttt{implement.datasets}, \texttt{implement.utils}):}
+    Cầu nối giữa dữ liệu thô dạng bảng trên đĩa (\texttt{data/ratings.csv} với $100.836$ lượt đánh giá của $610$ người dùng trên $9.724$ bộ phim, và \texttt{data/movies.csv} chứa siêu dữ liệu $9.742$ phim) với cấu trúc số học tối ưu trong RAM. Bao gồm \texttt{movielens} (nạp CSV/metadata), \texttt{Reader} (kiểm tra cú pháp, nhị phân hóa, lọc tần suất), \texttt{Dataset} (ánh xạ chỉ số $0$-indexed, mảng 32-bit \texttt{uir\_tuple}, ma trận thưa \texttt{csr\_matrix}, bộ sinh batch) cùng cây ngoại lệ kế thừa từ \texttt{RecommendationSystemError}.
+
+    \item \textbf{Tầng Mô hình (\textit{Model Layer} -- \texttt{implement.models}):}
+    Học biểu diễn tiềm ẩn từ ma trận tương tác và sinh danh sách gợi ý. Lớp cơ sở trừu tượng \texttt{Recommender} định nghĩa hợp đồng chung (\texttt{fit}, \texttt{score}, \texttt{rate}, \texttt{rank}, \texttt{recommend}, \texttt{save}, \texttt{load}) theo mẫu \textit{Template Method}. Lớp \texttt{MF} (Biased Matrix Factorization) kế thừa \texttt{Recommender} đồng thời kết hợp đa kế thừa với \texttt{ANNMixin}, tối ưu hóa qua thuật toán \textit{SGD} và sử dụng phép tính vector hóa kết hợp \texttt{np.argpartition} cho Top-$K$.
+
+    \item \textbf{Tầng Đánh giá (\textit{Evaluation Layer} -- \texttt{implement.eval\_methods}, \texttt{implement.metrics}):}
+    Chuẩn bị dữ liệu kiểm chuẩn và đo lường chất lượng mô hình khách quan. Lớp \texttt{StratifiedSplit} kế thừa \texttt{BaseMethod} phân tách dữ liệu theo từng người dùng, bảo đảm tính nhất quán bảng ánh xạ giữa \texttt{train\_set} và \texttt{test\_set}. Tầng này cung cấp lớp trừu tượng \texttt{RankingMetric} cùng hai độ đo xếp hạng \texttt{Recall@K} và \texttt{NDCG@K} theo mẫu \textit{Strategy}.
+
+    \item \textbf{Tầng Dịch vụ (\textit{Service Layer} -- \texttt{implement.experiment}, \texttt{implement.serving}):}
+    Điều phối toàn bộ vòng đời thực nghiệm và phục vụ người dùng cuối. Lớp \texttt{Experiment} nhận phương pháp đánh giá, mô hình và danh sách độ đo để tự động chạy kiểm thử, tổng hợp bảng kết quả qua \texttt{ExperimentResult} / \texttt{Result} và lưu checkpoint ra đĩa (\texttt{.pkl}). Lớp \texttt{App} áp dụng mẫu \textit{Facade}, kết nối toàn bộ các tầng trong \texttt{main.py}, tự động huấn luyện/nạp lại mô hình và vận hành CLI tiếp nhận truy vấn \texttt{user\_id} và \texttt{k}.
+\end{enumerate}
+
+\clearpage
+
+\begin{table}[H]
+\centering
+\small
+\caption{Tổng hợp cấu trúc gói, thành phần cốt lõi và trách nhiệm trong toàn hệ thống.}
+\label{tab:system-packages}
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+\textbf{Tầng} & \textbf{Gói / Module} & \textbf{Thành phần chính \& Trách nhiệm} \\
+\midrule
+Data & \texttt{implement.datasets.movielens} & \texttt{load\_feedback()}, \texttt{load\_movies()}: nạp dữ liệu CSV và metadata phim. \\
+Data & \texttt{implement.data} & \texttt{Reader}, \texttt{Dataset}, cây ngoại lệ \texttt{RecommendationSystemError}: đọc lọc dữ liệu, ánh xạ chỉ số và quản lý ma trận thưa. \\
+Data & \texttt{implement.utils.common} & Các hàm tiện ích không trạng thái (\texttt{validate\_format}, \texttt{get\_rng}, \texttt{scale}, \texttt{safe\_indexing}). \\
+Model & \texttt{implement.models} & \texttt{Recommender}, \texttt{ANNMixin}, \texttt{MF}, \texttt{ScoreException}: trừu tượng hóa mô hình, huấn luyện SGD, xếp hạng Top-$K$ và lưu/tải nhị phân. \\
+Evaluation & \texttt{implement.eval\_methods} & \texttt{BaseMethod}, \texttt{StratifiedSplit}, \texttt{ranking\_eval()}: chia tập train/test, đồng bộ mapping và điều phối chấm điểm. \\
+Evaluation & \texttt{implement.metrics} & \texttt{RankingMetric}, \texttt{Recall}, \texttt{NDCG}: tính toán độ bao phủ và chất lượng thứ tự Top-$K$. \\
+Service & \texttt{implement.experiment} & \texttt{Experiment}, \texttt{ExperimentResult}, \texttt{Result}: chạy thực nghiệm, định dạng bảng kết quả và xuất checkpoint mô hình. \\
+Service & \texttt{implement.serving} & \texttt{App}: điểm giao tiếp duy nhất ở \texttt{main.py}, quản lý thư mục tạm và phục vụ truy vấn gợi ý tương tác. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Luồng điều phối dữ liệu đầu cuối}
+
+Tại điểm khởi chạy \texttt{main.py}, hệ thống thực thi chu trình khép kín gồm năm bước liên kết giữa bốn tầng:
+
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+    \item \textbf{Nạp dữ liệu thô:} \texttt{movielens.load\_feedback()} dùng \texttt{Reader} đọc \texttt{ratings.csv} thành danh sách bộ ba $(u, i, r)$; \texttt{load\_movies()} nạp \texttt{movies.csv} thành từ điển tra cứu tên và thể loại phim.
+    \item \textbf{Phân chia và đồng bộ chỉ số:} \texttt{StratifiedSplit} tách tương tác thô thành hai tập train/test; \texttt{BaseMethod.build()} gọi \texttt{Dataset.from\_uir()} dựng \texttt{train\_set} và dùng chung \texttt{uid\_map}, \texttt{iid\_map} dựng \texttt{test\_set}.
+    \item \textbf{Khởi tạo và ủy quyền thực nghiệm:} \texttt{main.py} tiêm dữ liệu, \texttt{MF}, phương pháp đánh giá, \texttt{metrics} (\texttt{Recall(10)}, \texttt{NDCG(10)}) cùng \texttt{item\_metadata} vào \texttt{App.run()}, rồi ủy quyền cho \texttt{Experiment.run()}.
+    \item \textbf{Huấn luyện, đánh giá và lưu trữ:} \texttt{Experiment} gọi \texttt{evaluate()} để huấn luyện \texttt{MF.fit()} bằng SGD trên \texttt{uir\_tuple}, xếp hạng ứng viên chưa xem, chấm \texttt{Recall@10}, \texttt{NDCG@10}, xuất bảng kết quả và lưu checkpoint \texttt{.pkl}.
+    \item \textbf{Phục vụ gợi ý (Serving):} \texttt{App} nạp mô hình từ \texttt{.pkl} qua \texttt{Recommender.load()}, mở vòng lặp CLI nhận \texttt{user\_id} và \texttt{k}, gọi \texttt{recommend()} và ánh xạ qua \texttt{item\_metadata} để hiển thị tên phim kèm thể loại.
+\end{enumerate}
+
+\clearpage

@@ -1,2 +1,56 @@
 \section{Nhiệm vụ các lớp và cơ sở xử lý}
-% Thành viên phụ trách bổ sung nội dung tại đây.
+
+Tầng mô hình (\texttt{Model Layer}) là trung tâm của hệ thống gợi ý, chịu trách nhiệm trong việc trừu tượng hóa các thuật toán, quản lý việc huấn luyện, phụ trách tính toán điểm tương đồng và tạo danh sách gợi ý các bộ phim. Tầng này bao gồm 4 lớp chính:
+
+\paragraph{1. Lớp trừu tượng \texttt{Recommender}}
+\begin{itemize}
+    \item \textbf{Vai trò kiến trúc:} Lớp cơ sở trừu tượng (Abstract Base Class) định hình giao diện chung và đóng vai trò điều phối cho thuật toán gợi ý trong hệ thống theo mẫu thiết kế ~\cite{gamma1994design}.
+    \item \textbf{Trách nhiệm chính:}
+    \begin{itemize}
+        \item \textit{Quản lý trạng thái và không gian:} Lưu trữ các siêu dữ liệu sau khi trích xuất từ tập huấn luyện (\texttt{Dataset}), bao gồm số lượng người dùng (\texttt{num\_users}), số lượng sản phẩm (\texttt{num\_items}), bảng ánh xạ định danh gốc sang chỉ số (\texttt{uid\_map}, \texttt{iid\_map}), giá trị chặn đánh giá (\texttt{min\_rating}, \texttt{max\_rating}) và điểm trung bình toàn hệ thống (\texttt{global\_mean}).
+        \item \textit{Kiểm soát vòng đời mô hình:} Duy trì biến trạng thái \texttt{is\_fitted} và phương thức bảo vệ \texttt{\_check\_is\_fitted()} nhằm từ chối mọi yêu cầu dự đoán hoặc gợi ý khi mô hình chưa hoàn thành bước huấn luyện (\texttt{fit()}).
+        \item \textit{Cung cấp template methods:}
+        \begin{itemize}
+            \item \texttt{rate()}: Dự đoán điểm đánh giá cho một cặp $(u, i)$ cụ thể, tự động đưa về \texttt{default\_score()} nếu gặp ngoại lệ và giới hạn miền giá trị (\textit{clipping}) trong khoảng $[\text{min\_rating}, \text{max\_rating}]$.
+            \item \texttt{rank()}: Tính toán phân phối điểm số cho toàn bộ danh mục và xếp hạng tối ưu theo độ phức tạp $O(N + K \log K)$ bằng kỹ thuật phân vùng mảng (\texttt{np.argpartition}).
+            \item \texttt{recommend()}: Giao diện chính phục vụ người dùng cuối, chuyển đổi định danh thực tế, gọi hàm \texttt{rank()} và phối hợp với ma trận thưa (\texttt{csr\_matrix}) của tập huấn luyện để loại bỏ các sản phẩm đã tương tác (\texttt{remove\_seen=True}).
+        \end{itemize}
+        \item \textit{Tuần tự hóa và lưu trữ:} Cung cấp phương thức lưu trạng thái \texttt{save()} (sử dụng \texttt{\_\_deepcopy\_\_} để loại bỏ các đối tượng dữ liệu nặng như \texttt{train\_set}) và phương thức \texttt{load()} để tái tạo mô hình từ tệp tin nhị phân (\texttt{.pkl}).
+    \end{itemize}
+\end{itemize}
+
+\paragraph{2. Lớp mô hình cụ thể \texttt{MF} (Matrix Factorization)}
+\begin{itemize}
+    \item \textbf{Vai trò kiến trúc:} Lớp con cụ thể cài đặt thuật toán phân rã ma trận có kết hợp độ lệch (Biased Matrix Factorization) ~\cite{koren2009matrix}.
+    \item \textbf{Trách nhiệm chính:}
+    \begin{itemize}
+        \item \textit{Quản lý và khởi tạo tham số mô hình:} Khởi tạo ma trận không gian ẩn của người dùng $P \in \mathbb{R}^{|U| \times k}$ (\texttt{u\_factors}) và sản phẩm $Q \in \mathbb{R}^{|I| \times k}$ (\texttt{i\_factors}) theo phân phối chuẩn $\mathcal{N}(0, 0.01^2)$, cùng hai vector độ lệch $b_u \in \mathbb{R}^{|U|}$ (\texttt{u\_biases}) và $b_i \in \mathbb{R}^{|I|}$ (\texttt{i\_biases}).
+        \item \textit{Kiểm tra ràng buộc siêu tham số:} Kiểm tra tính hợp lệ của số chiều ẩn ($k > 0$), tốc độ học ($\gamma > 0$), hệ số điều chuẩn ($\lambda \ge 0$) và số vòng lặp tối đa ($\text{max\_iter} \ge 1$) ngay tại hàm khởi tạo \texttt{\_\_init\_\_}.
+        \item \textit{Thực thi tối ưu hóa mô hình (\texttt{\_fit\_sgd}):} Cài đặt vòng lặp Stochastic Gradient Descent (SGD). Sử dụng dạng biến đổi đại số tương đương $p_u \leftarrow (1 - \gamma\lambda)p_u + (\gamma e)q_i$ nhằm loại bỏ hoàn toàn việc cấp phát bộ nhớ trung gian (\texttt{.copy()}), kết hợp giảm tốc độ học (\textit{learning rate decay} $\times 0.95$) sau mỗi epoch để tăng tốc độ hội tụ và giảm giá trị RMSE.
+        \item \textit{Đa hình phương thức tính điểm (\texttt{score}):} Override phương thức trừu tượng của lớp cha để tính điểm dự đoán:
+        \begin{equation}
+            \hat{r}_{ui} = \mu + b_u + b_i + p_u^T q_i
+        \end{equation}
+        Phương thức hỗ trợ linh hoạt cả hai chế độ: tính điểm vô hướng cho một cặp $(u, i)$ cụ thể hoặc vector hóa điểm số trên toàn bộ danh mục sản phẩm của người dùng $u$.
+    \end{itemize}
+\end{itemize}
+
+\paragraph{3. Giao diện mở rộng \texttt{ANNMixin}}
+\begin{itemize}
+    \item \textbf{Vai trò kiến trúc:} Lớp phụ trợ hỗ trợ việc biểu diễn vector không gian phục vụ cho các thuật toán tìm kiếm láng giềng gần đúng (Approximate Nearest Neighbors - ANN).
+    \item \textbf{Trách nhiệm chính:}
+    \begin{itemize}
+        \item Thiết lập giao diện buộc các mô hình học vector phải hiện thực 3 phương thức: \texttt{get\_vector\_measure()}, \texttt{get\_user\_vectors()} và \texttt{get\_item\_vectors()}.
+        \item Tích hợp sẵn cơ chế mở rộng vector kết hợp độ lệch: Khi tham số \texttt{use\_bias=True}, vector $p_u$ được ghép thêm cột 1 và vector $q_i$ được ghép thêm giá trị $b_i$, cho phép tích vô hướng mở rộng tự động tính toán cả thành phần bias: $[p_u \mid 1] \cdot [q_i \mid b_i]^T = p_u^T q_i + b_i$.
+    \end{itemize}
+\end{itemize}
+
+\paragraph{4. Lớp ngoại lệ \texttt{ScoreException}}
+\begin{itemize}
+    \item \textbf{Vai trò kiến trúc:} Lớp ngoại lệ tùy chỉnh (Custom Exception) kế thừa từ lớp \texttt{Exception} cơ sở của Python.
+    \item \textbf{Trách nhiệm chính:}
+    \begin{itemize}
+        \item Đóng gói và định danh riêng biệt lỗi phát sinh do hiện tượng cold-start khi hàm \texttt{score()} truy vấn người dùng hoặc sản phẩm chưa từng xuất hiện trong dữ liệu huấn luyện.
+        \item Giúp tầng phục vụ (\texttt{rate()}, \texttt{rank()}) bắt lỗi và kích hoạt việc gán điểm dự phòng bằng \texttt{global\_mean} thay vì để chương trình gặp sự cố bất thường.
+    \end{itemize}
+\end{itemize}

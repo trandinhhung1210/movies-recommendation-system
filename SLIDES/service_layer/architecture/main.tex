@@ -1,64 +1,67 @@
 \section{Service Layer}
-\begin{frame}{Service}
+
+\begin{frame}{Vai trò của Service Layer}
 \begin{columns}[T]
 \column{.48\textwidth}
-\begin{block}{Input}
-Raw user ID + số lượng K\\[3mm]
-Ví dụ: user ``1'', K = 5
+\begin{block}{Application Controller}
+\texttt{App} là bộ điều phối trung tâm, kết nối Data, Model và Evaluation.
 \end{block}
-\begin{block}{Output}
-Danh sách tên phim theo thứ tự ranking.\\[3mm]
-Không có metadata: in raw item ID.
+\begin{block}{Vòng đời ứng dụng}
+Khởi tạo cấu hình $\rightarrow$ đánh giá mô hình $\rightarrow$ lưu checkpoint $\rightarrow$ nạp model $\rightarrow$ phục vụ truy vấn.
 \end{block}
-\column{.49\textwidth}
-\begin{block}{App điều phối}
-Khởi tạo phiên $\to$ train/evaluate $\to$ lưu/load model $\to$ lặp request.
-\end{block}
-\begin{block}{Model phụ trách}
-Map user ID, tính score, rank item và trả top-K.
+\column{.48\textwidth}
+\begin{block}{Tách trách nhiệm}
+\begin{itemize}
+  \item \texttt{Experiment}: chạy evaluation và lưu model.
+  \item \texttt{App}: điều phối, I/O và metadata.
+\end{itemize}
 \end{block}
 \end{columns}
 \medskip
-\textbf{Ranh giới:} App không tự train bằng thuật toán riêng hay tính lại công thức metric.
+\textbf{Nguyên tắc:} App không tự cài đặt thuật toán huấn luyện hay công thức metric.
 \end{frame}
 
-\begin{frame}{Service architecture}
+\begin{frame}{Pipeline của Service Layer}
 \centering
-\begin{tikzpicture}
-\node[uml,text width=5.4cm,font=\footnotesize] (app) at (0,0) {
-\textbf{App}\\\rule{5.4cm}{.4pt}\\
-\_model; \_eval\_method; \_metrics\\
-\_item\_metadata; \_served\_model\\
-\_input; \_output\\\rule{5.4cm}{.4pt}\\
-+ run()\\
-\# \_train\_and\_load(cache\_dir)\\
-\# \_read\_recommendation\_request()\\
-\# \_serve\_request(user\_id, k)};
-\node[uml,text width=4.5cm,font=\footnotesize] (exp) at (7,1.8) {\textbf{Experiment}\\+ run(): evaluate và save model};
-\node[uml,text width=4.5cm,font=\footnotesize] (model) at (7,0) {\textbf{Recommender}\\+ load(path)\\+ recommend(user\_id, k)};
-\node[uml,text width=4.5cm,font=\footnotesize] (io) at (7,-1.8) {\textbf{I/O callables + metadata}\\input\_fn; output\_fn; item title};
-\draw[arr,dashed] (app.north east)--(exp.west);
-\draw[arr,dashed] (app.east)--(model.west);
-\draw[arr,dashed] (app.south east)--(io.west);
-\end{tikzpicture}\par
+\includegraphics[height=.77\textheight]{../report/service_layer/architecture/pipeline.png}
+\end{frame}
+
+\begin{frame}{Diễn giải pipeline}
+\begin{enumerate}
+  \item \textbf{\texttt{main.py}} tải dữ liệu, cấu hình model, evaluation method và metrics.
+  \item \textbf{\texttt{App}} tạo \texttt{TemporaryDirectory} và ủy quyền cho \texttt{Experiment}.
+  \item \textbf{\texttt{Experiment}} đánh giá model, ghi \texttt{ExperimentResult}, lưu checkpoint và in kết quả.
+  \item \textbf{\texttt{App}} gọi \texttt{Recommender.load()} để nạp model phục vụ.
+  \item Vòng lặp nhận \texttt{user\_id}, $K$, trả danh sách gợi ý; nhập ``q'' thì dọn tài nguyên và kết thúc.
+\end{enumerate}
 \medskip
-\small Mũi tên nét đứt: dependency. App giữ tham chiếu để phối hợp đối tượng, không có quan hệ kế thừa riêng.
+\begin{alertblock}{Ranh giới dữ liệu}
+App nhận raw user ID từ CLI; việc ánh xạ ID, tính điểm và xếp hạng thuộc về \texttt{Recommender}.
+\end{alertblock}
 \end{frame}
 
-\begin{frame}{Request lifecycle}
+\begin{frame}{UML tĩnh của Service Layer}
 \centering
-\begin{tikzpicture}
-\node[box,text width=3cm] (prep) at (0,1) {Tạo thư mục tạm\\Experiment.run()};
-\node[box,text width=3cm] (load) at (4.6,1) {Lưu model .pkl\\load() model};
-\node[box,text width=3cm] (input) at (9.2,1) {Đọc user ID, K};
-\node[box,text width=3cm] (serve) at (9.2,-1.4) {recommend()\\in danh sách};
-\node[box,text width=3cm] (end) at (4.6,-1.4) {Kết thúc phiên\\dọn model và thư mục};
-\draw[arr] (prep)--(load);\draw[arr] (load)--(input);
-\draw[arr] (input)--node[right,font=\scriptsize]{hợp lệ}(serve);
-\draw[arr] (serve.east) to[bend right=45] node[right,font=\scriptsize]{tiếp tục}(input.east);
-\draw[arr] (input.south west)--node[above,sloped,font=\scriptsize]{q / EOF}(end.north east);
-\end{tikzpicture}
-\begin{block}{Vòng đời hiện tại}
-Mỗi lần chạy App sẽ train lại. File model chỉ nằm trong thư mục tạm; \texttt{finally} xóa trạng thái \texttt{\_served\_model} cả khi có lỗi.
+\includegraphics[height=.78\textheight]{../report/service_layer/architecture/service_layer_uml.png}
+\end{frame}
+
+\begin{frame}{Các quan hệ chính trong UML}
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Package và dependency}
+\begin{itemize}
+  \item Gói \texttt{experiment}: \texttt{Experiment}, \texttt{ExperimentResult}, \texttt{Result}.
+  \item Gói \texttt{serving}: \texttt{App}.
+  \item \texttt{App} tạo \texttt{Experiment} và phụ thuộc vào \texttt{Recommender}.
+\end{itemize}
 \end{block}
+\column{.48\textwidth}
+\begin{block}{Aggregation và inheritance}
+\begin{itemize}
+  \item \texttt{Experiment} sở hữu test/validation result.
+  \item \texttt{ExperimentResult} tập hợp các \texttt{Result}.
+  \item \texttt{ExperimentResult} kế thừa \texttt{list} và kiểm tra kiểu khi \texttt{append}/\texttt{extend}.
+\end{itemize}
+\end{block}
+\end{columns}
 \end{frame}

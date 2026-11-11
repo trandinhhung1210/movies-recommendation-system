@@ -59,7 +59,7 @@
 \begin{itemize}
 \item \textbf{Dự đoán tức thời:} Điểm $\hat{r}_{ui}$ trong $O(k)$ hoặc toàn bộ catalog $O(|I| k)$ qua BLAS.
 \item \textbf{Lọc phim đã xem:} Tùy chọn qua \texttt{csr\_matrix} (Service mặc định tắt; Evaluation tự lọc).
-\item \textbf{Xếp hạng Top-$K$:} \texttt{argpartition} tối ưu tuyến tính $O(|I|)$ phục vụ người dùng cuối qua Service.
+\item \textbf{Xếp hạng Top-$K$:} \texttt{argpartition} tối ưu tuyến tính $O(|I|+KlogK)$ phục vụ người dùng cuối qua Service.
 \end{itemize}
 \end{block}
 \end{columns}

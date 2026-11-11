@@ -199,19 +199,19 @@ Chuẩn hóa theo ranking lý tưởng để điểm nằm trong $[0,1]$.
 \begin{columns}[c]
 \column{.58\textwidth}
 \centering
-\begin{tikzpicture}[x=1.35cm,y=1cm]
-\node[font=\small\bfseries,anchor=west] at (0,2.25) {Relevant trong test};
-\moviecard{0}{.55}{A}{positive}
-\moviecard{1.55}{.55}{C}{positive}
-\moviecard{3.1}{.55}{F}{positive}
-\node[font=\small\bfseries,anchor=west] at (0,-.05) {Top-3 model trả về};
-\moviecard{0}{-1.55}{B}{royal}
-\moviecard{1.55}{-1.55}{A}{positive}
-\moviecard{3.1}{-1.55}{D}{royal}
-\draw[arr] (.7,.45)--(.7,-.85);
-\draw[arr] (2.25,.45)--(2.25,-.85);
-\draw[arr] (3.8,.45)--(3.8,-.85);
-\node[font=\scriptsize,anchor=west] at (0,-2.05) {A được tìm lại \quad C, F bị bỏ lỡ};
+\begin{tikzpicture}[scale=0.86,transform shape]
+\node[font=\small\bfseries,anchor=south west,inner sep=1pt] at (0,4.48) {Relevant trong test};
+\moviecard{0}{2.75}{A}{positive}
+\moviecard{1.55}{2.75}{C}{positive}
+\moviecard{3.1}{2.75}{F}{positive}
+\draw[arr] (.675,2.65)--(.675,2.20);
+\draw[arr] (2.225,2.65)--(2.225,2.20);
+\draw[arr] (3.775,2.65)--(3.775,2.20);
+\node[font=\small\bfseries,anchor=south west,inner sep=1pt] at (0,1.74) {Top-3 model trả về};
+\moviecard{0}{0}{B}{royal}
+\moviecard{1.55}{0}{A}{positive}
+\moviecard{3.1}{0}{D}{royal}
+\node[font=\scriptsize,anchor=north west,inner sep=1pt] at (0,-0.15) {A được tìm lại \quad C, F bị bỏ lỡ};
 \end{tikzpicture}
 \column{.36\textwidth}
 \begin{block}{Đếm giao}

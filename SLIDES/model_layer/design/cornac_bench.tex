@@ -7,16 +7,17 @@
 
 \smallskip
 \centering
+\scriptsize
 \renewcommand{\arraystretch}{1.15}
 \begin{tabular}{lccc}
 \toprule
-\textbf{Tác vụ} & \textbf{Self MF} & \textbf{Cornac} & \textbf{Kết quả} \\
+\textbf{Tiêu chí} & \textbf{Self MF} & \textbf{Cornac} & \textbf{Kết quả} \\
 \midrule
 \textbf{Inference} & \textbf{0.074s} & 0.091s & \textcolor{positive}{\textbf{-18\%}} \\
-\multicolumn{4}{c}{\scriptsize (200 users: BLAS GEMV + \texttt{argpartition})} \\
-\midrule
 \textbf{Huấn luyện} & 20.684s & \textbf{0.359s} & \textcolor{cambridgeRed}{\textbf{Cornac win}} \\
-\multicolumn{4}{c}{\scriptsize (20 epoch: Self MF nghẽn vòng lặp Python)} \\
+\midrule
+\textbf{Recall@10} & \textbf{0.0228} & 0.0179 & \textcolor{positive}{\textbf{+27.4\%}} \\
+\textbf{NDCG@10} & \textbf{0.0362} & 0.0281 & \textcolor{positive}{\textbf{+28.8\%}} \\
 \bottomrule
 \end{tabular}
 \end{block}

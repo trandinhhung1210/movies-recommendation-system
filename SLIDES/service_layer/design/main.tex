@@ -1,41 +1,47 @@
-\begin{frame}[fragile]{Facade and injection}
+\begin{frame}{OOP và SOLID trong Service Layer}
 \begin{columns}[T]
-\column{.49\textwidth}
-\begin{block}{Facade: một điểm vào}
-\texttt{App(...).run()} che việc điều phối Experiment, model, metadata và CLI.\\[3mm]
-Trạng thái phiên nằm trong App; model vẫn chịu trách nhiệm scoring/ranking.
-\end{block}
-\small App dùng composition và abstraction; không cần thêm inheritance chỉ để đủ số tính chất OOP.
 \column{.48\textwidth}
-\begin{block}{Thay I/O khi kiểm thử}
-{\fontsize{9}{11}\selectfont
-\begin{verbatim}
-answers = iter(["1", "5", "q"])
-lines = []
-App(...,
-    input_fn=lambda _: next(answers),
-    output_fn=lines.append)
-\end{verbatim}
-}
+\begin{block}{Các tính chất OOP}
+\begin{itemize}
+  \item \textbf{Đóng gói:} trạng thái nội bộ của \texttt{App}, \texttt{Experiment} dùng tiền tố \texttt{\_}.
+  \item \textbf{Trừu tượng:} App làm việc qua interface hành vi \texttt{save()}, \texttt{load()}, \texttt{recommend()}.
+  \item \textbf{Kế thừa:} \texttt{ExperimentResult} mở rộng \texttt{list}.
+  \item \textbf{Đa hình:} thay đổi \texttt{input\_fn}/\texttt{output\_fn} mà không đổi logic.
+\end{itemize}
 \end{block}
-\small Đây là đoạn rút gọn minh họa injection. Cùng logic phục vụ, nhưng không cần người nhập terminal.
+\column{.48\textwidth}
+\begin{block}{SOLID nổi bật}
+\begin{itemize}
+  \item \textbf{SRP:} mỗi lớp có một trách nhiệm rõ ràng.
+  \item \textbf{DIP:} dependency được truyền vào \texttt{App.\_\_init\_\_}.
+  \item Model cụ thể có thể thay thế miễn là đáp ứng giao diện cần thiết.
+\end{itemize}
+\end{block}
 \end{columns}
 \end{frame}
 
-\begin{frame}{Candidate policy}
-\begin{columns}[T]
-\column{.49\textwidth}
-\begin{block}{Evaluation}
-$C_u=I_{train}\setminus I_u^{train}$\\[3mm]
-Loại các phim user đã tương tác trước khi rank.
+\begin{frame}{Quyết định thiết kế và đánh đổi}
+\small
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{p{3.8cm}X X}
+\toprule
+\textbf{Quyết định} & \textbf{Lợi ích} & \textbf{Đánh đổi}\\\midrule
+\texttt{TemporaryDirectory} cho checkpoint & Tách biệt train và serving; tự dọn tài nguyên sau phiên. & Phát sinh I/O đĩa và model phải train lại mỗi lần chạy.\\
+\texttt{input\_fn}/\texttt{output\_fn} & I/O linh hoạt, dễ unit test bằng mock. & Constructor có thêm tham số.\\
+\texttt{ExperimentResult} kế thừa \texttt{list} & Tái sử dụng collection API và kiểm soát kiểu phần tử. & Kiểm tra runtime thêm chi phí nhỏ.\\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Tóm tắt Service Layer}
+\begin{block}{Đóng góp chính}
+Service Layer biến các thành phần độc lập thành một quy trình hoàn chỉnh: đánh giá model, lưu/nạp checkpoint và phục vụ nhiều request trong một phiên.
 \end{block}
-\column{.49\textwidth}
-\begin{alertblock}{Service hiện tại}
-\texttt{recommend(user\_id, k)}\\[3mm]
-\texttt{remove\_seen=False} mặc định: danh sách có thể chứa phim đã xem.
-\end{alertblock}
-\end{columns}
-\medskip
-\textbf{Hệ quả:} điểm offline không trực tiếp mô tả cùng danh sách đang phục vụ.\\[3mm]
-\textbf{Ưu tiên cải thiện:} thống nhất policy, kiểm tra dữ liệu train còn sẵn khi lọc seen; sau đó bổ sung fallback cho user mới và lưu model lâu dài.
+\begin{block}{Điểm cần lưu ý}
+\begin{itemize}
+  \item \texttt{App} là Facade/composition, không phải lớp chứa thuật toán recommendation.
+  \item \texttt{ExperimentResult} bảo vệ tính nhất quán của kết quả trước khi render.
+  \item Temporary storage phù hợp cho demo/evaluation; production cần chiến lược lưu model lâu dài.
+\end{itemize}
+\end{block}
 \end{frame}
